@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         桃趣乐友叔叔不约小助手
 // @namespace    https://www.shushubuyue.net/
-// @version      2.10
+// @version      2.11
 // @description  桃趣乐友叔叔不约小助手，关注“桃趣乐友”公众号享受最新版本。
 // @author       桃趣乐友
 // @match        *://shushubuyue.net/*
@@ -65,7 +65,8 @@
             fallbackLeave: null,                 // 纯 DOM 离开函数
             onRawFrame: null,                    // 非 syscmd 事件帧 / 二进制帧交给外部处理
             onPartnerMessage: null,              // 收到对方消息（strangerMessage 事件）时通知外部
-            onPartnerActivity: null              // 收到对方任意反馈（除心跳）时通知外部
+            onPartnerActivity: null,             // 收到对方任意反馈（除心跳）时通知外部
+            onPartnerConnected: null             // 新会话建立（connected）时通知外部，用于统计
         };
 
         let bridgeInstalled = false; // 是否已成功钩住 WebSocket
@@ -256,6 +257,14 @@
                 if (partner) {
                     partnerCache = { chatId: partner.chatId, gender: partner.gender, userId: partner.userId, ts: Date.now() };
                     socketHandledChatId = partner.chatId;
+                }
+                if (deps.onPartnerConnected) {
+                    deps.onPartnerConnected({
+                        chatId: partnerSession.chatId,
+                        userId: partnerSession.userId,
+                        gender: partner ? partner.gender : null,
+                        at: partnerSession.at
+                    });
                 }
             } else if (msg === 'end' || msg === 'endByPartner') {
                 // 服务端以 event 帧形式回执结束（部分实现无独立 ack）
@@ -1156,12 +1165,16 @@
         }
         /* 重置黑名单按钮 */
         .at-block-reset-btn {
-            padding: 7px 16px;
+            width: 140px;
+            min-width: 140px;
+            box-sizing: border-box;
+            padding: 7px 8px;
             border-radius: 8px;
             border: 1px solid #ffccc7;
             background: #fff1f0;
             color: #ff4d4f;
             font-size: 14px;
+            text-align: center;
             cursor: pointer;
             transition: all 0.2s;
             user-select: none;
@@ -1206,6 +1219,257 @@
             display: flex;
             align-items: center;
             justify-content: center;
+        }
+        /* ============ 运行统计面板 ============ */
+        .at-stats-modal {
+            width: 380px;
+            min-width: 0;
+            max-width: 92vw;
+            max-height: 88vh;
+            padding: 0;
+            overflow: auto;
+            -webkit-overflow-scrolling: touch;
+            border-radius: 20px;
+            background: #f6f8fd;
+        }
+        .at-stats-modal .at-modal-close {
+            right: 16px;
+            top: 10px;
+            color: rgba(255,255,255,0.78);
+            z-index: 2;
+        }
+        .at-stats-modal .at-modal-close:hover {
+            color: #fff;
+        }
+        .at-stats-hero {
+            position: relative;
+            overflow: hidden;
+            padding: 22px 22px 24px 22px;
+            color: #fff;
+            background: linear-gradient(135deg, #4f7cff 0%, #735cff 48%, #b066ff 100%);
+        }
+        .at-stats-hero:before,
+        .at-stats-hero:after {
+            content: '';
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.12);
+            pointer-events: none;
+        }
+        .at-stats-hero:before {
+            width: 150px;
+            height: 150px;
+            right: -52px;
+            top: -72px;
+        }
+        .at-stats-hero:after {
+            width: 96px;
+            height: 96px;
+            right: 38px;
+            bottom: -58px;
+            background: rgba(255,255,255,0.08);
+        }
+        .at-stats-hero-title {
+            position: relative;
+            z-index: 1;
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .at-stats-hero-sub {
+            position: relative;
+            z-index: 1;
+            margin-top: 4px;
+            font-size: 12px;
+            opacity: 0.76;
+        }
+        .at-stats-clock {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 20px;
+        }
+        .at-stats-clock-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            background: rgba(255,255,255,0.18);
+            box-shadow: 0 6px 18px rgba(24,35,90,0.16) inset;
+            font-size: 23px;
+            flex-shrink: 0;
+        }
+        .at-stats-clock-value {
+            font-size: 31px;
+            line-height: 1.05;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            font-variant-numeric: tabular-nums;
+            text-shadow: 0 2px 10px rgba(24,35,90,0.18);
+        }
+        .at-stats-clock-label {
+            margin-top: 3px;
+            font-size: 12px;
+            opacity: 0.8;
+        }
+        .at-stats-body {
+            padding: 16px 18px 18px 18px;
+        }
+        .at-stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .at-stats-card {
+            padding: 12px 14px 13px 14px;
+            border: 1px solid #edf0f8;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 3px 10px rgba(64,88,160,0.05);
+        }
+        .at-stats-card-head {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: #7d859b;
+            white-space: nowrap;
+        }
+        .at-stats-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .at-stats-dot.blue { background: #4f7cff; box-shadow: 0 0 0 3px rgba(79,124,255,0.12); }
+        .at-stats-dot.pink { background: #ef5da8; box-shadow: 0 0 0 3px rgba(239,93,168,0.12); }
+        .at-stats-dot.purple { background: #9b5cff; box-shadow: 0 0 0 3px rgba(155,92,255,0.12); }
+        .at-stats-dot.cyan { background: #15b8c9; box-shadow: 0 0 0 3px rgba(21,184,201,0.12); }
+        .at-stats-card-values {
+            display: flex;
+            align-items: baseline;
+            gap: 5px;
+            margin-top: 8px;
+        }
+        .at-stats-card-today-label {
+            font-size: 11px;
+            color: #a0a7b8;
+        }
+        .at-stats-card-today {
+            font-size: 25px;
+            line-height: 1;
+            font-weight: 700;
+            color: #26334f;
+            font-variant-numeric: tabular-nums;
+        }
+        .at-stats-card-unit {
+            font-size: 12px;
+            color: #9aa2b5;
+        }
+        .at-stats-card-history {
+            margin-top: 7px;
+            font-size: 12px;
+            color: #a0a7b8;
+        }
+        .at-stats-card-history b {
+            color: #68738c;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+        .at-stats-rate {
+            margin-top: 10px;
+            padding: 13px 15px 14px 15px;
+            border: 1px solid #edf0f8;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 3px 10px rgba(64,88,160,0.05);
+        }
+        .at-stats-rate-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .at-stats-rate-title {
+            font-size: 13px;
+            color: #7d859b;
+        }
+        .at-stats-rate-sub {
+            margin-top: 4px;
+            font-size: 11px;
+            color: #a0a7b8;
+        }
+        .at-stats-rate-value {
+            font-size: 26px;
+            line-height: 1;
+            font-weight: 700;
+            color: #e84c9c;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+        .at-stats-rate-bar {
+            height: 8px;
+            margin-top: 12px;
+            border-radius: 5px;
+            background: #eef1f8;
+            overflow: hidden;
+        }
+        .at-stats-rate-fill {
+            width: 0;
+            height: 100%;
+            border-radius: 5px;
+            background: linear-gradient(90deg, #ff9bc9 0%, #e84c9c 45%, #9b5cff 100%);
+            transition: width 0.6s cubic-bezier(.4,2,.6,1);
+        }
+        .at-stats-tip {
+            margin-top: 14px;
+            font-size: 11px;
+            line-height: 1.6;
+            color: #a6adbd;
+            text-align: center;
+        }
+        .at-stats-actions {
+            display: flex;
+            justify-content: center;
+            margin-top: 10px;
+        }
+        .at-stats-clear-btn {
+            padding: 7px 16px;
+            border: 1px solid #ffccc7;
+            border-radius: 8px;
+            background: #fff1f0;
+            color: #ff4d4f;
+            font-size: 12px;
+            cursor: pointer;
+            transition: color 0.2s, background 0.2s, border-color 0.2s;
+            user-select: none;
+        }
+        .at-stats-clear-btn:hover {
+            color: #fff;
+            background: #ff4d4f;
+            border-color: #ff4d4f;
+        }
+        .at-stats-clear-btn:active {
+            background: #e53935;
+            border-color: #e53935;
+        }
+        .at-stats-confirm-modal {
+            width: 320px;
+            min-width: 0;
+            max-width: 86vw;
+        }
+        @media (max-width: 360px) {
+            .at-stats-hero { padding: 20px 18px 22px 18px; }
+            .at-stats-clock-value { font-size: 28px; }
+            .at-stats-body { padding: 14px 14px 16px 14px; }
+            .at-stats-card { padding: 10px 11px 11px 11px; }
+            .at-stats-card-head { font-size: 12px; }
+            .at-stats-card-today { font-size: 22px; }
+            .at-stats-rate { padding: 12px 13px 13px 13px; }
         }
         /* 双击提示样式 */
         .at-double-click-tip {
@@ -1296,6 +1560,7 @@
         let loopCount = 0;
         let partnerMessageCount = 0; // 本轮对方发来的消息条数（决定何时降频）
         let partnerActivityCount = 0; // 本轮对方任意反馈次数（除心跳），用于超时跳过判定
+        let currentPartnerGender = ''; // 本轮对方性别，离开时用于判断是否自动拉黑
         let currentLoopInterval = 1000; // 当前循环间隔
         const PARTNER_REPLY_THRESHOLD = 2; // 对方回复达到该条数后才降低循环频率
         const SLOW_LOOP_INTERVAL = 5000; // 慢速循环间隔（对方已回复后）
@@ -1352,8 +1617,316 @@
             blockList = [];
             console.log('[SSBY] 读取黑名单失败:', e);
         }
-        // 刚手动拉黑的当前会话ID：当前对话先不踢，等本轮结束再遇到才跳过，方便用户反悔取消
-        let blockJustNowChatId = null;
+        // 刚手动拉黑的当前会话：仅当前 chatId 先放行，换到新会话后黑名单立即生效
+        let blockJustNowSession = null; // { userId, chatId }
+
+        // 离开即拉黑：女生离开后写入独立的 LRU 黑名单，和手动黑名单互不影响
+        const AUTO_BLOCK_LIST_KEY = 'ssby_auto_block_list';
+        const AUTO_BLOCK_CAPACITY = 300; // 最多保留最近遇到的 300 个女生
+        let leaveAutoBlockEnabled = false;
+        try {
+            leaveAutoBlockEnabled = localStorage.getItem('leaveAutoBlockEnabled') === 'true';
+            console.log('[SSBY] 离开即拉黑:', leaveAutoBlockEnabled);
+        } catch (e) {
+            console.log('[SSBY] 读取leaveAutoBlockEnabled失败:', e);
+        }
+        let autoBlockList = [];
+        try {
+            const savedAutoBlock = localStorage.getItem(AUTO_BLOCK_LIST_KEY);
+            if (savedAutoBlock) {
+                const arr = JSON.parse(savedAutoBlock);
+                if (Array.isArray(arr)) {
+                    for (let i = 0; i < arr.length && autoBlockList.length < AUTO_BLOCK_CAPACITY; i++) {
+                        const id = arr[i] == null ? '' : String(arr[i]).trim();
+                        if (id && autoBlockList.indexOf(id) < 0) autoBlockList.push(id);
+                    }
+                }
+            }
+            console.log('[SSBY] 自动拉黑列表已加载:', autoBlockList.length);
+        } catch (e) {
+            autoBlockList = [];
+            console.log('[SSBY] 读取自动拉黑列表失败:', e);
+        }
+        // 刚自动拉黑的当前会话：仅当前 chatId 先放行，避免把正在看的人立即踢掉
+        let autoBlockJustNowSession = null; // { userId, chatId }
+
+        // ============ 运行统计 ============
+        // 数据按自然日分开统计，历史数据永久累计；只存在本机 localStorage
+        const STATS_KEY = 'ssby_stats_v1';
+        const LONG_CHAT_MS = 3 * 60 * 1000; // 单次会话达到 3 分钟记为一次长聊
+        let statsDomRound = 0;              // DOM 模式下当前匹配轮次，用于区分不同会话
+
+        // 取当前会话的唯一标识：优先用接口会话ID，接口不可用时用 DOM 轮次兜底
+        function getStatsSessionKey() {
+            const session = SocketBridge.getSessionStart ? SocketBridge.getSessionStart() : null;
+            if (session && (session.chatId || session.userId)) {
+                return 's:' + String(session.chatId || session.userId);
+            }
+            // 接口已启用但暂时没有会话（切换过渡期）：返回空，避免把等待期误算成新匹配
+            if (SocketBridge.isActive && SocketBridge.isActive()) return null;
+            return 'dom:' + statsDomRound;
+        }
+
+        const Stats = (function () {
+            let data = null;
+            let saveTimer = null;
+            let runtimeTimer = null;
+            let lastRunTick = 0;
+            let saveTick = 0;
+            const sessions = new Map(); // 当前页面内已统计的会话，避免同一次匹配重复计数
+
+            function pad2(n) {
+                return n < 10 ? '0' + n : String(n);
+            }
+
+            function dateKey(ts) {
+                const d = new Date(ts || Date.now());
+                return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+            }
+
+            function emptyCounters() {
+                return { matches: 0, female: 0, male: 0, longChat: 0 };
+            }
+
+            function normalizeCounters(raw) {
+                const out = emptyCounters();
+                if (!raw || typeof raw !== 'object') return out;
+                ['matches', 'female', 'male', 'longChat'].forEach(function (key) {
+                    const n = parseInt(raw[key], 10);
+                    if (isFinite(n) && n > 0) out[key] = n;
+                });
+                return out;
+            }
+
+            function load() {
+                let raw = null;
+                try { raw = JSON.parse(localStorage.getItem(STATS_KEY) || 'null'); } catch (e) {}
+                const ms = raw && raw.todayMs != null ? Number(raw.todayMs) : 0;
+                const d = {
+                    day: raw && raw.day ? String(raw.day) : dateKey(),
+                    todayMs: isFinite(ms) && ms > 0 ? ms : 0,
+                    today: normalizeCounters(raw && raw.today),
+                    history: normalizeCounters(raw && raw.history)
+                };
+                // 跨天自动重置今日数据，历史数据保留
+                if (d.day !== dateKey()) {
+                    d.day = dateKey();
+                    d.todayMs = 0;
+                    d.today = emptyCounters();
+                }
+                return d;
+            }
+
+            function ensureDay() {
+                const key = dateKey();
+                if (data.day === key) return;
+                data.day = key;
+                data.todayMs = 0;
+                data.today = emptyCounters();
+            }
+
+            function saveNow() {
+                if (!data) return;
+                ensureDay();
+                try {
+                    localStorage.setItem(STATS_KEY, JSON.stringify({
+                        day: data.day,
+                        todayMs: Math.round(data.todayMs),
+                        today: data.today,
+                        history: data.history
+                    }));
+                } catch (e) {
+                    console.log('[SSBY] 保存统计数据失败:', e);
+                }
+            }
+
+            function scheduleSave() {
+                if (saveTimer) return;
+                saveTimer = setTimeout(function () {
+                    saveTimer = null;
+                    saveNow();
+                }, 400);
+            }
+
+            function addCounter(name, delta) {
+                ['today', 'history'].forEach(function (scope) {
+                    const next = (data[scope][name] || 0) + delta;
+                    data[scope][name] = next > 0 ? next : 0;
+                });
+            }
+
+            function normalizeGender(gender) {
+                if (!gender) return null;
+                const s = String(gender);
+                const lower = s.toLowerCase();
+                if (s.indexOf('男') >= 0 || lower === 'male' || lower === 'man') return 'male';
+                if (s.indexOf('女') >= 0 || lower === 'female' || lower === 'woman') return 'female';
+                return null;
+            }
+
+            // 记录一次匹配；同一会话多次上报只会更新性别，不会重复计数
+            function recordSession(key, gender, startedAt) {
+                if (!key) return;
+                ensureDay();
+                let rec = sessions.get(key);
+                if (!rec) {
+                    rec = {
+                        gender: null,
+                        longChat: false,
+                        firstSeenAt: startedAt || Date.now(),
+                        counted: true
+                    };
+                    sessions.set(key, rec);
+                    addCounter('matches', 1);
+                }
+                const g = normalizeGender(gender);
+                if (g && rec.gender !== g) {
+                    // counted=false 表示该会话在清空统计前就已存在，只更新记录，不再补计数字
+                    if (rec.counted) {
+                        if (rec.gender) addCounter(rec.gender, -1);
+                        addCounter(g, 1);
+                    }
+                    rec.gender = g;
+                }
+                scheduleSave();
+                checkLongChat(key);
+            }
+
+            // 持续时长达到阈值后，把该会话记为长聊（同一会话只记一次）
+            function checkLongChat(key) {
+                if (!key) return;
+                ensureDay();
+                const rec = sessions.get(key);
+                if (!rec || rec.longChat || !rec.counted) return;
+                if (Date.now() - rec.firstSeenAt < LONG_CHAT_MS) return;
+                rec.longChat = true;
+                addCounter('longChat', 1);
+                scheduleSave();
+            }
+
+            // 清空今日和历史统计；清空时正在进行的会话不计入新数据
+            function clearAll() {
+                ensureDay();
+                data.todayMs = 0;
+                data.today = emptyCounters();
+                data.history = emptyCounters();
+                const currentKey = getStatsSessionKey();
+                const hasCurrentSession = !!currentKey && sessions.has(currentKey);
+                sessions.clear();
+                // 正在进行的会话只保留占位，不再计入清空后的新数据
+                if (hasCurrentSession) {
+                    sessions.set(currentKey, {
+                        gender: null,
+                        longChat: false,
+                        firstSeenAt: Date.now(),
+                        counted: false
+                    });
+                }
+                if (runtimeTimer) lastRunTick = Date.now();
+                saveNow();
+            }
+
+            // 把上次结算点到现在的运行时长并入今日累计
+            function flushRuntime() {
+                if (!runtimeTimer) return;
+                const now = Date.now();
+                if (now > lastRunTick) {
+                    ensureDay();
+                    data.todayMs += now - lastRunTick;
+                }
+                lastRunTick = now;
+            }
+
+            function startRuntime() {
+                if (runtimeTimer) return;
+                ensureDay();
+                lastRunTick = Date.now();
+                saveTick = 0;
+                runtimeTimer = setInterval(function () {
+                    flushRuntime();
+                    saveTick++;
+                    if (saveTick >= 5) {
+                        saveTick = 0;
+                        saveNow();
+                    }
+                }, 1000);
+            }
+
+            function stopRuntime() {
+                if (!runtimeTimer) return;
+                flushRuntime();
+                clearInterval(runtimeTimer);
+                runtimeTimer = null;
+                saveNow();
+            }
+
+            function getSnapshot() {
+                ensureDay();
+                let extra = 0;
+                if (runtimeTimer) extra = Math.max(0, Date.now() - lastRunTick);
+                const today = {
+                    matches: data.today.matches,
+                    female: data.today.female,
+                    male: data.today.male,
+                    longChat: data.today.longChat
+                };
+                const history = {
+                    matches: data.history.matches,
+                    female: data.history.female,
+                    male: data.history.male,
+                    longChat: data.history.longChat
+                };
+                const known = today.female + today.male;
+                const rate = known > 0 ? Math.round(today.female / known * 1000) / 10 : null;
+                return {
+                    runtimeMs: data.todayMs + extra,
+                    today: today,
+                    history: history,
+                    knownGender: known,
+                    femaleRate: rate,
+                    dateLabel: '今日 · ' + (function () {
+                        const d = new Date();
+                        return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+                    })()
+                };
+            }
+
+            function formatDuration(ms) {
+                const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+                const h = Math.floor(total / 3600);
+                const m = Math.floor((total % 3600) / 60);
+                const s = total % 60;
+                return pad2(h) + ':' + pad2(m) + ':' + pad2(s);
+            }
+
+            data = load();
+
+            // 页面隐藏 / 关闭时结算一次，避免最后几秒运行时间丢失
+            window.addEventListener('pagehide', function () {
+                checkLongChat(getStatsSessionKey());
+                flushRuntime();
+                saveNow();
+            });
+            document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'hidden') {
+                    checkLongChat(getStatsSessionKey());
+                    flushRuntime();
+                    saveNow();
+                }
+            });
+
+            return {
+                recordSession: recordSession,
+                checkLongChat: checkLongChat,
+                clearAll: clearAll,
+                startRuntime: startRuntime,
+                stopRuntime: stopRuntime,
+                flushRuntime: flushRuntime,
+                saveNow: saveNow,
+                getSnapshot: getSnapshot,
+                formatDuration: formatDuration
+            };
+        })();
 
         const switchBtn = document.createElement('div');
         switchBtn.className = 'at-menu-item';
@@ -1369,7 +1942,12 @@
         vipBtn.title = '购买会员';
         // 礼物/皇冠图标
         vipBtn.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M12 2l2.09 6.26L20 9.27l-5 3.64L16.18 20 12 16.77 7.82 20l1.18-7.09-5-3.64 5.91-.99z" fill="none" stroke="#888" stroke-width="2"/></svg>';
-        // 拉黑按钮（第四个图标）
+        // 统计按钮（倒数第二个图标）
+        const statsBtn = document.createElement('div');
+        statsBtn.className = 'at-menu-item';
+        statsBtn.title = '运行统计';
+        statsBtn.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24"><g stroke="#888" stroke-width="2" stroke-linecap="round" fill="none"><path d="M4 20h16"/><path d="M6 16v-4"/><path d="M11 16V7"/><path d="M16 16v-6"/><path d="M21 16V4"/></g></svg>';
+        // 拉黑按钮（最后一个图标）
         const blockBtn = document.createElement('div');
         blockBtn.className = 'at-menu-item';
         blockBtn.title = '拉黑对方';
@@ -1399,6 +1977,7 @@
             console.log('[SSBY] 切换后状态:', isOn);
             if (isOn && !timer) {
                 console.log('[SSBY] 启动自动聊天循环');
+                Stats.startRuntime(); // 开始累计今日运行时间
                 state = 'blue';
                 currentLoopInterval = FAST_LOOP_INTERVAL; // 与实际定时器保持一致，避免降频判断失效
                 partnerMessageCount = 0;  // 重新开始统计本轮数据
@@ -1408,6 +1987,8 @@
                 updateBreath(state);
             } else {
                 console.log('[SSBY] 停止自动聊天循环');
+                Stats.checkLongChat(getStatsSessionKey()); // 停止前结算当前会话的长聊状态
+                Stats.stopRuntime(); // 结算并保存今日运行时间
                 // 停止循环
                 if (timer) {
                     state = 'blue';
@@ -1487,6 +2068,14 @@
                         <span class="at-silent-unit">秒</span>
                         <div id="skipSilentToggle" class="at-auto-leave-switch-toggle" role="switch" tabindex="0" aria-checked="false"></div>
                     </div>
+                </div>
+                <div class="at-auto-leave-switch">
+                    <span class="at-auto-leave-switch-label">离开即拉黑：</span>
+                    <div id="leaveAutoBlockToggle" class="at-auto-leave-switch-toggle" role="switch" tabindex="0" aria-checked="false"></div>
+                </div>
+                <div class="at-auto-leave-switch">
+                    <span class="at-auto-leave-switch-label">重置自动拉黑：</span>
+                    <button class="at-block-reset-btn" id="atResetAutoBlockBtn">清空（${autoBlockList.length}/${AUTO_BLOCK_CAPACITY}）</button>
                 </div>
                 <div class="at-auto-leave-switch">
                     <span class="at-auto-leave-switch-label">重置黑名单：</span>
@@ -1641,6 +2230,33 @@
                 });
             }
 
+            const leaveAutoBlockToggle = modal.querySelector('#leaveAutoBlockToggle');
+            if (leaveAutoBlockToggle) {
+                leaveAutoBlockToggle.classList.toggle('active', leaveAutoBlockEnabled);
+                leaveAutoBlockToggle.setAttribute('aria-checked', leaveAutoBlockEnabled ? 'true' : 'false');
+                leaveAutoBlockToggle.addEventListener('click', function() {
+                    const next = !leaveAutoBlockToggle.classList.contains('active');
+                    leaveAutoBlockToggle.classList.toggle('active', next);
+                    leaveAutoBlockToggle.setAttribute('aria-checked', next ? 'true' : 'false');
+                    try {
+                        localStorage.setItem('leaveAutoBlockEnabled', next ? 'true' : 'false');
+                        leaveAutoBlockEnabled = next;
+                        if (!next) autoBlockJustNowSession = null;
+                        console.log('[SSBY] 离开即拉黑已切换:', next);
+                    } catch (e) {
+                        console.log('[SSBY] 保存leaveAutoBlockEnabled失败:', e);
+                    }
+                    showToast(next ? '已开启：女生离开后自动拉黑' : '已关闭离开即拉黑');
+                });
+            }
+
+            const resetAutoBlockBtn = modal.querySelector('#atResetAutoBlockBtn');
+            if (resetAutoBlockBtn) {
+                resetAutoBlockBtn.onclick = function () {
+                    showResetAutoBlockConfirm();
+                };
+            }
+
             const resetBlockBtn = modal.querySelector('#atResetBlockBtn');
             if (resetBlockBtn) {
                 // 点击后弹二次确认，确认才清空
@@ -1770,6 +2386,187 @@
             });
         }
         vipBtn.onclick = showVipModal;
+
+        // 运行统计面板弹窗
+        function showStatsModal() {
+            if (document.querySelector('.at-modal-mask')) return;
+            const mask = document.createElement('div');
+            mask.className = 'at-modal-mask';
+            const modal = document.createElement('div');
+            modal.className = 'at-modal at-stats-modal';
+            modal.innerHTML = `
+                <div class="at-modal-close" title="关闭">&times;</div>
+                <div class="at-stats-hero">
+                    <div class="at-stats-hero-title">运行统计</div>
+                    <div class="at-stats-hero-sub" id="atStatsDate">今日</div>
+                    <div class="at-stats-clock">
+                        <div class="at-stats-clock-icon">⏱</div>
+                        <div>
+                            <div class="at-stats-clock-value" id="atStatsRuntime">00:00:00</div>
+                            <div class="at-stats-clock-label">今日脚本累计运行时间</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="at-stats-body">
+                    <div class="at-stats-grid">
+                        <div class="at-stats-card">
+                            <div class="at-stats-card-head"><span class="at-stats-dot blue"></span>总匹配次数</div>
+                            <div class="at-stats-card-values">
+                                <span class="at-stats-card-today-label">今日</span>
+                                <span class="at-stats-card-today" id="atStatsMatchesToday">0</span>
+                                <span class="at-stats-card-unit">次</span>
+                            </div>
+                            <div class="at-stats-card-history">历史 <b id="atStatsMatchesHistory">0</b> 次</div>
+                        </div>
+                        <div class="at-stats-card">
+                            <div class="at-stats-card-head"><span class="at-stats-dot pink"></span>女生人数</div>
+                            <div class="at-stats-card-values">
+                                <span class="at-stats-card-today-label">今日</span>
+                                <span class="at-stats-card-today" id="atStatsFemaleToday">0</span>
+                                <span class="at-stats-card-unit">人</span>
+                            </div>
+                            <div class="at-stats-card-history">历史 <b id="atStatsFemaleHistory">0</b> 人</div>
+                        </div>
+                        <div class="at-stats-card">
+                            <div class="at-stats-card-head"><span class="at-stats-dot purple"></span>长聊人数</div>
+                            <div class="at-stats-card-values">
+                                <span class="at-stats-card-today-label">今日</span>
+                                <span class="at-stats-card-today" id="atStatsLongToday">0</span>
+                                <span class="at-stats-card-unit">人</span>
+                            </div>
+                            <div class="at-stats-card-history">历史 <b id="atStatsLongHistory">0</b> 人</div>
+                        </div>
+                        <div class="at-stats-card">
+                            <div class="at-stats-card-head"><span class="at-stats-dot cyan"></span>男生人数</div>
+                            <div class="at-stats-card-values">
+                                <span class="at-stats-card-today-label">今日</span>
+                                <span class="at-stats-card-today" id="atStatsMaleToday">0</span>
+                                <span class="at-stats-card-unit">人</span>
+                            </div>
+                            <div class="at-stats-card-history">历史 <b id="atStatsMaleHistory">0</b> 人</div>
+                        </div>
+                    </div>
+                    <div class="at-stats-rate">
+                        <div class="at-stats-rate-head">
+                            <div>
+                                <div class="at-stats-rate-title">今日女生概率</div>
+                                <div class="at-stats-rate-sub" id="atStatsRateMeta">今日暂无已知性别数据</div>
+                            </div>
+                            <div class="at-stats-rate-value" id="atStatsRate">--</div>
+                        </div>
+                        <div class="at-stats-rate-bar">
+                            <div class="at-stats-rate-fill" id="atStatsRateFill"></div>
+                        </div>
+                    </div>
+                    <div class="at-stats-tip">长聊口径：单次聊天 ≥ 3 分钟<br>运行时间按开关开启时长累计 · 数据仅保存在本机</div>
+                    <div class="at-stats-actions">
+                        <button class="at-stats-clear-btn" id="atStatsClearBtn">清空统计</button>
+                    </div>
+                </div>
+            `;
+            mask.appendChild(modal);
+            document.body.appendChild(mask);
+
+            const dateEl = modal.querySelector('#atStatsDate');
+            const runtimeEl = modal.querySelector('#atStatsRuntime');
+            const rateEl = modal.querySelector('#atStatsRate');
+            const rateMetaEl = modal.querySelector('#atStatsRateMeta');
+            const rateFillEl = modal.querySelector('#atStatsRateFill');
+
+            // 同步今日/历史两个数字
+            function setPair(todayId, historyId, today, history) {
+                const todayEl = modal.querySelector('#' + todayId);
+                const historyEl = modal.querySelector('#' + historyId);
+                if (todayEl) todayEl.textContent = String(today);
+                if (historyEl) historyEl.textContent = String(history);
+            }
+
+            function render(animate) {
+                const s = Stats.getSnapshot();
+                dateEl.textContent = s.dateLabel;
+                runtimeEl.textContent = Stats.formatDuration(s.runtimeMs);
+                setPair('atStatsMatchesToday', 'atStatsMatchesHistory', s.today.matches, s.history.matches);
+                setPair('atStatsFemaleToday', 'atStatsFemaleHistory', s.today.female, s.history.female);
+                setPair('atStatsLongToday', 'atStatsLongHistory', s.today.longChat, s.history.longChat);
+                setPair('atStatsMaleToday', 'atStatsMaleHistory', s.today.male, s.history.male);
+
+                if (s.femaleRate == null) {
+                    rateEl.textContent = '--';
+                    rateMetaEl.textContent = '今日暂无已知性别数据';
+                    rateFillEl.style.width = '0%';
+                } else {
+                    rateEl.textContent = s.femaleRate.toFixed(1) + '%';
+                    rateMetaEl.textContent = '女生 ' + s.today.female + ' / 已知性别 ' + s.knownGender + ' 人';
+                    const width = Math.max(0, Math.min(100, s.femaleRate)) + '%';
+                    if (animate) {
+                        rateFillEl.style.width = '0%';
+                        requestAnimationFrame(function () {
+                            requestAnimationFrame(function () { rateFillEl.style.width = width; });
+                        });
+                    } else {
+                        rateFillEl.style.width = width;
+                    }
+                }
+            }
+
+            let renderTimer = null;
+            function closeStatsModal() {
+                if (renderTimer) {
+                    clearInterval(renderTimer);
+                    renderTimer = null;
+                }
+                mask.remove();
+            }
+
+            // 清空统计二次确认
+            function showStatsClearConfirm() {
+                if (document.querySelector('.at-stats-confirm-mask')) return;
+                const confirmMask = document.createElement('div');
+                confirmMask.className = 'at-confirm-mask at-stats-confirm-mask';
+                const confirmModal = document.createElement('div');
+                confirmModal.className = 'at-modal at-stats-confirm-modal';
+                confirmModal.innerHTML = `
+                    <div class="at-modal-title">清空统计</div>
+                    <div class="at-modal-content">确定要清空统计数据吗？今日和历史统计都会归零，清空后无法恢复。<br><br>黑名单数据不受影响。</div>
+                    <div class="at-modal-footer">
+                        <button class="at-modal-btn at-modal-btn-cancel" id="atStatsClearCancelBtn">取消</button>
+                        <button class="at-modal-btn at-modal-btn-danger" id="atStatsClearOkBtn">确认清空</button>
+                    </div>
+                `;
+                confirmMask.appendChild(confirmModal);
+                document.body.appendChild(confirmMask);
+                confirmMask.onclick = function (e) { if (e.target === confirmMask) confirmMask.remove(); };
+                confirmModal.querySelector('#atStatsClearCancelBtn').onclick = function () {
+                    confirmMask.remove();
+                };
+                confirmModal.querySelector('#atStatsClearOkBtn').onclick = function () {
+                    Stats.clearAll();
+                    confirmMask.remove();
+                    render(false);
+                    console.log('[SSBY] 统计数据已清空');
+                    showToast('统计数据已清空');
+                };
+            }
+
+            modal.querySelector('.at-modal-close').onclick = closeStatsModal;
+            mask.onclick = function (e) { if (e.target === mask) closeStatsModal(); };
+            const clearStatsBtn = modal.querySelector('#atStatsClearBtn');
+            if (clearStatsBtn) clearStatsBtn.onclick = showStatsClearConfirm;
+
+            render(true);
+            // 打开期间每秒刷新，运行时间会实时走动
+            renderTimer = setInterval(function () {
+                if (!document.body.contains(mask)) {
+                    if (renderTimer) {
+                        clearInterval(renderTimer);
+                        renderTimer = null;
+                    }
+                    return;
+                }
+                render(false);
+            }, 1000);
+        }
+        statsBtn.onclick = showStatsModal;
 
         // 一次性输入问候语
         function typeGreeting(element, text, callback) {
@@ -1933,19 +2730,26 @@
         // 重置本轮状态（离开时必须调用，否则问候语会一直沿用第一次随机到的那条）
         function resetRoundState() {
             clearSilentTimer();
+            statsDomRound++; // DOM 模式下进入下一轮，统计时区分新会话
             lastGenderInfo = null;
+            currentPartnerGender = '';
             SocketBridge.consumePartner(); // 清掉接口层缓存的搭档资料，避免下轮误读旧性别重复离开
             lastGreeted = false;
             lastSelfMessageCount = 0;
             partnerMessageCount = 0; // 新对话从零开始统计对方消息
             partnerActivityCount = 0; // 新对话从零开始统计对方反馈
-            blockJustNowChatId = null; // 会话已结束，之后遇到黑名单用户正常跳过
+            blockJustNowSession = null; // 会话已结束，之后遇到黑名单用户正常跳过
+            autoBlockJustNowSession = null;
             currentGreeting = ''; // 重置问候语，下次打招呼重新随机选一条
         }
 
         // 离开
         function leave() {
             console.log('[SSBY] leave() 函数被调用');
+            // 女生离开时加入自动拉黑（主动离开、超时跳过、对方离开后重刷都会走这里）
+            autoBlockCurrentPartnerIfFemale();
+            // 离开前先结算一次长聊，避免刚好卡在 3 分钟边界时漏记
+            Stats.checkLongChat(getStatsSessionKey());
             // 兼容模式开启时只用 DOM 切换；否则优先用接口结束并重新匹配
             if (!netCompatEnabled && SocketBridge.isActive()) {
                 const p = SocketBridge.takePartner();
@@ -2045,12 +2849,32 @@
             return uid ? String(uid) : null;
         }
 
-        // 当前对方是否已被拉黑（刚手动拉黑的当前会话先放行，避免把正在看的人立即踢掉）
+        // 当前会话号：用于判断"刚拉黑的是不是当前这一轮"
+        function getCurrentSessionChatId() {
+            const session = SocketBridge.getSessionStart ? SocketBridge.getSessionStart() : null;
+            return session && session.chatId ? String(session.chatId) : null;
+        }
+
+        // 某条拉黑记录是否刚好属于当前会话（属于则本轮放行）
+        function isJustNowSession(record, id) {
+            if (!record || record.userId !== id) return false;
+            const currentChatId = getCurrentSessionChatId();
+            // 聊天号拿不到时按当前会话放行，避免把正在看的人立即踢掉
+            return !record.chatId || !currentChatId || record.chatId === currentChatId;
+        }
+
+        // 当前对方是否已被拉黑（手动黑名单 + 开启中的自动拉黑）
         function isPartnerBlocked() {
             const id = getCurrentPartnerId();
             if (!id) return false;
-            if (id === blockJustNowChatId) return false;
-            return blockList.indexOf(id) >= 0;
+            // 刚手动拉黑的当前会话：人工操作优先，本轮完全不跳过
+            if (isJustNowSession(blockJustNowSession, id)) return false;
+            if (blockList.indexOf(id) >= 0) return true;
+            if (leaveAutoBlockEnabled && autoBlockList.indexOf(id) >= 0 &&
+                !isJustNowSession(autoBlockJustNowSession, id)) {
+                return true;
+            }
+            return false;
         }
 
         function saveBlockList() {
@@ -2059,6 +2883,56 @@
             } catch (e) {
                 console.log('[SSBY] 保存黑名单失败:', e);
             }
+        }
+
+        function saveAutoBlockList() {
+            try {
+                localStorage.setItem(AUTO_BLOCK_LIST_KEY, JSON.stringify(autoBlockList));
+            } catch (e) {
+                console.log('[SSBY] 保存自动拉黑列表失败:', e);
+            }
+        }
+
+        // 已存在时移到队首（最近碰到优先保留）
+        function touchAutoBlock(id) {
+            if (!leaveAutoBlockEnabled || !id) return;
+            const idx = autoBlockList.indexOf(id);
+            if (idx <= 0) return;
+            autoBlockList.splice(idx, 1);
+            autoBlockList.unshift(id);
+            saveAutoBlockList();
+            console.log('[SSBY] 自动拉黑命中，移到最前:', id);
+        }
+
+        // 新增/更新到队首；超过容量时淘汰队尾最久未遇到的记录
+        function addAutoBlock(id) {
+            if (!id) return;
+            const idx = autoBlockList.indexOf(id);
+            if (idx >= 0) autoBlockList.splice(idx, 1);
+            autoBlockList.unshift(id);
+            if (autoBlockList.length > AUTO_BLOCK_CAPACITY) {
+                autoBlockList.length = AUTO_BLOCK_CAPACITY;
+            }
+            saveAutoBlockList();
+            console.log('[SSBY] 已加入自动拉黑:', id, '(共' + autoBlockList.length + '条)');
+        }
+
+        function removeAutoBlock(id) {
+            const idx = autoBlockList.indexOf(id);
+            if (idx < 0) return;
+            autoBlockList.splice(idx, 1);
+            saveAutoBlockList();
+            console.log('[SSBY] 已移出自动拉黑:', id);
+        }
+
+        // 女生离开时加入自动拉黑；当前会话先放行，等换到新会话再生效
+        function autoBlockCurrentPartnerIfFemale() {
+            if (!leaveAutoBlockEnabled) return;
+            if (!currentPartnerGender || currentPartnerGender.indexOf('女生') < 0) return;
+            const id = getCurrentPartnerId();
+            if (!id) return;
+            addAutoBlock(id);
+            autoBlockJustNowSession = { userId: id, chatId: getCurrentSessionChatId() };
         }
 
         // 拉黑 / 取消拉黑当前对方
@@ -2071,13 +2945,23 @@
             const idx = blockList.indexOf(id);
             if (idx >= 0) {
                 blockList.splice(idx, 1);
-                if (blockJustNowChatId === id) blockJustNowChatId = null;
+                if (blockJustNowSession && blockJustNowSession.userId === id) {
+                    blockJustNowSession = null;
+                }
+                // 手动取消拉黑时一并移出自动拉黑，避免"取消了却还被自动跳过"
+                removeAutoBlock(id);
+                if (autoBlockJustNowSession && autoBlockJustNowSession.userId === id) {
+                    autoBlockJustNowSession = null;
+                }
                 saveBlockList();
                 console.log('[SSBY] 已取消拉黑:', id);
                 showToast('已取消拉黑');
             } else {
                 blockList.push(id);
-                blockJustNowChatId = id; // 当前会话暂不跳过，等本轮结束再遇到才生效
+                // 当前会话先放行，等换到新会话再遇到才跳过，方便用户反悔取消
+                blockJustNowSession = { userId: id, chatId: getCurrentSessionChatId() };
+                // 手动拉黑也放到自动拉黑队首（仅在功能开启时参与后续跳过）
+                if (leaveAutoBlockEnabled) addAutoBlock(id);
                 saveBlockList();
                 console.log('[SSBY] 已拉黑:', id);
                 showToast('已拉黑该用户');
@@ -2110,6 +2994,12 @@
                 }
             }
 
+            // 菜单开着时同步拉黑按钮状态，避免切换会话后颜色不更新
+            if (isOpen) updateBlockBtnState();
+
+            // 最近遇到的自动拉黑对象移到队首（LRU 保活）
+            if (leaveAutoBlockEnabled) touchAutoBlock(getCurrentPartnerId());
+
             // 命中黑名单：直接跳过继续刷（刚手动拉黑的当前会话除外）
             if (isPartnerBlocked()) {
                 console.log('[SSBY] 命中黑名单，跳过继续刷:', getCurrentPartnerId());
@@ -2122,6 +3012,13 @@
             // 获取性别信息（带缓存）
             const genderInfo = getGenderInfo();
 
+            // 统计：新会话计入匹配次数，并补全性别；同一会话只计一次
+            const statsSession = SocketBridge.getSessionStart ? SocketBridge.getSessionStart() : null;
+            if (genderInfo || statsSession) {
+                Stats.recordSession(getStatsSessionKey(), genderInfo, statsSession && statsSession.at ? statsSession.at : undefined);
+            }
+            if (genderInfo) currentPartnerGender = genderInfo;
+
             // 判断女生
             if (genderInfo && genderInfo.includes("女生")) {
                 console.log('[SSBY] 检测到女生');
@@ -2133,6 +3030,8 @@
                         leave();
                         loopCount = 0;
                     } else {
+                        // 不继续刷也要记入自动拉黑，供之后再遇到时跳过
+                        autoBlockCurrentPartnerIfFemale();
                         console.log('[SSBY] 女生离开，但开关未开启，不执行离开');
                     }
                 } else {
@@ -2501,13 +3400,46 @@
             modal.querySelector('#atConfirmCancelBtn').onclick = function () { mask.remove(); };
             modal.querySelector('#atConfirmOkBtn').onclick = function () {
                 blockList = [];
+                blockJustNowSession = null;
                 saveBlockList();
                 mask.remove();
                 // 设置弹框仍开着，同步按钮上的数量
                 const btn = document.querySelector('#atResetBlockBtn');
                 if (btn) btn.textContent = '清空（0）';
+                updateBlockBtnState(); // 当前对方已不在黑名单，同步拉黑按钮颜色
                 console.log('[SSBY] 黑名单已清空');
                 showToast('黑名单已清空');
+            };
+        }
+
+        // 清空自动拉黑名单的二次确认
+        function showResetAutoBlockConfirm() {
+            if (document.querySelector('.at-confirm-mask')) return;
+            const mask = document.createElement('div');
+            mask.className = 'at-confirm-mask';
+            const modal = document.createElement('div');
+            modal.className = 'at-modal';
+            modal.innerHTML = `
+                <div class="at-modal-title">清空自动拉黑</div>
+                <div class="at-modal-content">确定要清空自动拉黑名单吗？清空后，之前因女生离开而自动拉黑的用户将不再被跳过。<br><br>手动黑名单不受影响。</div>
+                <div class="at-modal-footer">
+                    <button class="at-modal-btn at-modal-btn-cancel" id="atAutoBlockCancelBtn">取消</button>
+                    <button class="at-modal-btn at-modal-btn-danger" id="atAutoBlockOkBtn">确认清空</button>
+                </div>
+            `;
+            mask.appendChild(modal);
+            document.body.appendChild(mask);
+            mask.onclick = function (e) { if (e.target === mask) mask.remove(); };
+            modal.querySelector('#atAutoBlockCancelBtn').onclick = function () { mask.remove(); };
+            modal.querySelector('#atAutoBlockOkBtn').onclick = function () {
+                autoBlockList = [];
+                autoBlockJustNowSession = null;
+                saveAutoBlockList();
+                mask.remove();
+                const btn = document.querySelector('#atResetAutoBlockBtn');
+                if (btn) btn.textContent = '清空（0/' + AUTO_BLOCK_CAPACITY + '）';
+                console.log('[SSBY] 自动拉黑列表已清空');
+                showToast('自动拉黑已清空');
             };
         }
 
@@ -2556,6 +3488,7 @@
         panel.appendChild(switchBtn);
         panel.appendChild(settingBtn);
         panel.appendChild(vipBtn);
+        panel.appendChild(statsBtn);
         panel.appendChild(blockBtn);
         blockBtn.onclick = togglePartnerBlock;
         root.appendChild(mainBtn);
@@ -2564,6 +3497,16 @@
         SocketBridge.bind({
             isOn: function () { return isOn; },
             fallbackLeave: domLeave,
+            // 新会话建立时先记一次匹配，性别后面由主循环补齐
+            onPartnerConnected: function (info) {
+                if (!info) return;
+                // 最近遇到的女生若已在自动拉黑里，移到队首
+                if (leaveAutoBlockEnabled && info.userId) touchAutoBlock(String(info.userId));
+                if (!isOn) return;
+                const id = info.chatId || info.userId;
+                if (!id) return;
+                Stats.recordSession('s:' + String(id), info.gender, info.at);
+            },
             // 累计对方发来的消息条数，用于判断是否已聊够两句再降频
             // 只有当前会话已建立（收到 connected）才统计对方行为，避免匹配期间的服务端事件污染计数
             onPartnerMessage: function () {

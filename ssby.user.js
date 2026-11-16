@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         桃趣乐友叔叔不约小助手
 // @namespace    https://www.shushubuyue.net/
-// @version      2.11
+// @version      2.12
 // @description  桃趣乐友叔叔不约小助手，关注“桃趣乐友”公众号享受最新版本。
 // @author       桃趣乐友
 // @match        *://shushubuyue.net/*
@@ -1225,12 +1225,22 @@
             width: 380px;
             min-width: 0;
             max-width: 92vw;
-            max-height: 88vh;
+            max-height: 94vh;
+            max-height: calc(100dvh - 28px);
             padding: 0;
-            overflow: auto;
+            overflow-x: hidden;
+            overflow-y: auto;
             -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
             border-radius: 20px;
             background: #f6f8fd;
+        }
+        .at-stats-modal::-webkit-scrollbar {
+            width: 0;
+            height: 0;
+            display: none;
         }
         .at-stats-modal .at-modal-close {
             right: 16px;
@@ -1470,6 +1480,55 @@
             .at-stats-card-head { font-size: 12px; }
             .at-stats-card-today { font-size: 22px; }
             .at-stats-rate { padding: 12px 13px 13px 13px; }
+        }
+        /* 手机等矮屏压缩统计面板，尽量一屏放下、不出现滚动条 */
+        @media (max-height: 760px) {
+            .at-stats-hero { padding: 16px 18px 16px 18px; }
+            .at-stats-hero-title { font-size: 17px; }
+            .at-stats-hero-sub { margin-top: 2px; font-size: 11px; }
+            .at-stats-clock { margin-top: 12px; gap: 10px; }
+            .at-stats-clock-icon { width: 38px; height: 38px; border-radius: 12px; font-size: 20px; }
+            .at-stats-clock-value { font-size: 27px; }
+            .at-stats-clock-label { margin-top: 2px; font-size: 11px; }
+            .at-stats-body { padding: 12px 14px 12px 14px; }
+            .at-stats-grid { gap: 8px; }
+            .at-stats-card { padding: 9px 12px 10px 12px; border-radius: 12px; }
+            .at-stats-card-values { margin-top: 5px; }
+            .at-stats-card-today { font-size: 22px; }
+            .at-stats-card-history { margin-top: 3px; font-size: 11px; }
+            .at-stats-rate { margin-top: 8px; padding: 10px 13px 11px 13px; border-radius: 12px; }
+            .at-stats-rate-title { font-size: 12px; }
+            .at-stats-rate-sub { margin-top: 3px; font-size: 10px; }
+            .at-stats-rate-value { font-size: 23px; }
+            .at-stats-rate-bar { margin-top: 8px; height: 7px; }
+            .at-stats-tip { margin-top: 8px; font-size: 10px; line-height: 1.45; }
+            .at-stats-actions { margin-top: 4px; }
+            .at-stats-clear-btn { padding: 5px 14px; }
+        }
+        /* 特别矮的屏幕再压缩一档，避免必须滚动 */
+        @media (max-height: 620px) {
+            .at-stats-hero { padding: 12px 16px 12px 16px; }
+            .at-stats-hero-title { font-size: 16px; }
+            .at-stats-hero-sub { margin-top: 1px; font-size: 10px; }
+            .at-stats-clock { margin-top: 8px; gap: 8px; }
+            .at-stats-clock-icon { width: 34px; height: 34px; border-radius: 10px; font-size: 18px; }
+            .at-stats-clock-value { font-size: 24px; }
+            .at-stats-clock-label { margin-top: 1px; font-size: 10px; }
+            .at-stats-body { padding: 10px 12px 10px 12px; }
+            .at-stats-grid { gap: 6px; }
+            .at-stats-card { padding: 7px 10px 8px 10px; border-radius: 10px; }
+            .at-stats-card-head { font-size: 12px; }
+            .at-stats-card-values { margin-top: 3px; }
+            .at-stats-card-today { font-size: 20px; }
+            .at-stats-card-history { margin-top: 2px; font-size: 10px; }
+            .at-stats-rate { margin-top: 6px; padding: 8px 11px 9px 11px; border-radius: 10px; }
+            .at-stats-rate-title { font-size: 12px; }
+            .at-stats-rate-sub { margin-top: 2px; font-size: 10px; }
+            .at-stats-rate-value { font-size: 21px; }
+            .at-stats-rate-bar { margin-top: 6px; height: 6px; }
+            .at-stats-tip { margin-top: 6px; font-size: 10px; line-height: 1.35; }
+            .at-stats-actions { margin-top: 2px; }
+            .at-stats-clear-btn { padding: 4px 12px; font-size: 11px; }
         }
         /* 双击提示样式 */
         .at-double-click-tip {

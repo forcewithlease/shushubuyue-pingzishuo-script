@@ -25,3 +25,40 @@
 > 小贴士：如果刷新后还是没反应，可以按 `Ctrl + F5` 强制刷新（清除页面缓存）再试一次。
 
 ---
+
+## Q：Edge 浏览器更新后脚本突然不生效了，怎么办？
+
+**A：** 这通常不是脚本本身的问题，而是新版 Edge / Tampermonkey 的**用户脚本权限**在更新后被重置了。安卓 Via 有自己的脚本运行机制，所以不受影响。
+
+可以按下面步骤排查：
+
+### 1. 打开 Edge 的开发者模式和用户脚本权限
+
+1. 地址栏打开 `edge://extensions/`
+2. 打开右上角/右下角的 **开发人员模式**
+3. 找到 **Tampermonkey**，进入“详细信息”
+4. 如果有 **允许用户脚本 / Allow User Scripts** 开关，把它打开
+
+### 2. 如果找不到“允许用户脚本”开关
+
+在 `edge://extensions/` 页面按 `F12` 打开开发者工具，切换到 **Console**，执行：
+
+```js
+chrome.developerPrivate.updateExtensionConfiguration({
+  extensionId: "这里填 Tampermonkey 的扩展ID",
+  userScriptsAccess: true
+});
+```
+
+扩展 ID 可以在 `edge://extensions/` 的 Tampermonkey 卡片上找到。看到 `Promise fulfilled` 后，**完全退出 Edge 再重新打开**。
+
+### 3. 还是不行
+
+- 在 `edge://extensions/` 里把 Tampermonkey **先禁用再启用**
+- 更新 Tampermonkey 到最新版
+- 换用 **Violentmonkey（暴力猴）** 测试，确认是不是 Tampermonkey 的权限问题
+- 刷新目标网页后再看悬浮球是否出现
+
+> 如果悬浮球出现了，但某个具体功能不正常，可以按 `F12` 把 Console 里的红色报错发出来，方便继续定位。
+
+---

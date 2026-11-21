@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         桃趣乐友叔叔不约小助手
 // @namespace    https://www.shushubuyue.net/
-// @version      2.12
+// @version      2.13
 // @description  桃趣乐友叔叔不约小助手，关注“桃趣乐友”公众号享受最新版本。
 // @author       桃趣乐友
 // @match        *://shushubuyue.net/*
@@ -1600,6 +1600,9 @@
         let timer = null;
         let state = 'blue';
         let greenTimer = null;
+        let greenTimerSessionKey = ''; // 变绿计时对应的会话
+        let greenTimerBasisAt = 0;     // 变绿计时采用的起点
+        let greenFallbackStartAt = 0;  // 拿不到会话信息时的兜底起点
         let silentTimer = null; // 跳过不说话女生的超时计时器
         let disconnectTipShown = false; // 断连提示是否已弹过（弹框消失后复位）
         // 当前选中的问候语（固定住，避免每轮循环随机变化）
@@ -2672,30 +2675,67 @@
                 clearTimeout(greenTimer);
                 greenTimer = null;
             }
+            greenTimerSessionKey = '';
+            greenTimerBasisAt = 0;
+            greenFallbackStartAt = 0;
             if (state !== 'blue') {
                 state = 'blue';
                 updateBreath(state);
             }
         }
 
-        // 启动变绿计时：以当前会话ID的开始时间为准；拿不到会话信息就从此刻起算，绝不沿用旧会话的时长
+        // 启动/校正变绿计时：以当前会话开始时间为准，已聊够时长则立即变绿
         function startGreenTimer() {
-            if (greenTimer || state === 'green') return;
+            if (state === 'green') return;
             const session = SocketBridge.getSessionStart ? SocketBridge.getSessionStart() : null;
-            const sessionKey = session ? String(session.chatId || '') : '';
-            const startAt = session && session.at ? session.at : Date.now();
+            const sessionKey = session && session.chatId ? String(session.chatId) : '';
+            let startAt;
+            if (session && session.at) {
+                startAt = session.at;
+                greenFallbackStartAt = 0;
+            } else {
+                // 接口会话信息还没到时，用本轮固定的兜底起点，避免每次循环都重新计时
+                if (!greenFallbackStartAt) greenFallbackStartAt = Date.now();
+                startAt = greenFallbackStartAt;
+            }
+            // 同一会话、同一计时起点已经在计时，无需重复启动
+            if (greenTimer && greenTimerSessionKey === sessionKey && greenTimerBasisAt === startAt) return;
+            if (greenTimer) {
+                clearTimeout(greenTimer);
+                greenTimer = null;
+            }
+            greenTimerSessionKey = sessionKey;
+            greenTimerBasisAt = startAt;
             const delay = Math.max(0, GREEN_DELAY_MS - (Date.now() - startAt));
             console.log('[SSBY] 启动变绿计时: ' + delay + 'ms 后变绿（会话=' + (sessionKey || '未知') +
                 '，接口校正=' + (session && session.at ? '是' : '否') + '）');
             greenTimer = setTimeout(function () {
                 greenTimer = null;
-                // 到点时再次核对会话：会话已切换或已结束，本次计时作废
                 const nowSession = SocketBridge.getSessionStart ? SocketBridge.getSessionStart() : null;
-                const nowKey = nowSession ? String(nowSession.chatId || '') : '';
-                if (sessionKey && nowKey && nowKey !== sessionKey) {
-                    console.log('[SSBY] 会话已切换，放弃本次变绿');
+                const nowKey = nowSession && nowSession.chatId ? String(nowSession.chatId) : '';
+                if (greenTimerSessionKey && nowKey && nowKey !== greenTimerSessionKey) {
+                    // 到点时已经换到新会话：按新会话的开始时间重新计时
+                    console.log('[SSBY] 会话已切换，按新会话重新计算变绿时间');
+                    greenTimerSessionKey = '';
+                    greenTimerBasisAt = 0;
+                    startGreenTimer();
                     return;
                 }
+                if (greenTimerSessionKey && !nowKey) {
+                    console.log('[SSBY] 会话已结束，放弃本次变绿');
+                    greenTimerSessionKey = '';
+                    greenTimerBasisAt = 0;
+                    return;
+                }
+                if (!greenTimerSessionKey && nowKey) {
+                    // 启动时还没拿到会话信息，到点后接口已就绪：按真实会话时间重新计算
+                    greenTimerBasisAt = 0;
+                    startGreenTimer();
+                    return;
+                }
+                greenTimerSessionKey = '';
+                greenTimerBasisAt = 0;
+                greenFallbackStartAt = 0;
                 state = 'green';
                 updateBreath(state);
             }, delay);
@@ -3094,6 +3134,9 @@
                         console.log('[SSBY] 女生离开，但开关未开启，不执行离开');
                     }
                 } else {
+                    // 呼吸灯按会话开始时间计时：即使已打过招呼/刷新过页面，也能正常变绿
+                    startGreenTimer();
+
                     // 检查是否已经打过招呼
                     const currentGreeted = hasSentMessage();
 

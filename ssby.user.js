@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         桃趣乐友叔叔不约小助手
 // @namespace    https://www.shushubuyue.net/
-// @version      2.13
+// @version      2.14
 // @description  桃趣乐友叔叔不约小助手，关注“桃趣乐友”公众号享受最新版本。
 // @author       桃趣乐友
 // @match        *://shushubuyue.net/*
@@ -1124,6 +1124,127 @@
             color: #aaa;
             margin-top: 8px;
         }
+        /* 设置面板：话术页签与更多设置 */
+        .at-settings-modal {
+            width: 380px;
+            min-width: 0;
+            max-width: 92vw;
+            max-height: 90vh;
+            max-height: calc(100dvh - 28px);
+            overflow-x: hidden;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+        .at-settings-modal::-webkit-scrollbar {
+            width: 0;
+            height: 0;
+            display: none;
+        }
+        .at-settings-modal .at-modal-title {
+            margin-bottom: 14px;
+        }
+        .at-dialogue-section {
+            margin-bottom: 12px;
+        }
+        .at-dialogue-tabs {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 4px;
+        }
+        .at-dialogue-heading {
+            flex: 1;
+            min-width: 0;
+            text-align: center;
+        }
+        .at-dialogue-title {
+            font-size: 17px;
+            font-weight: 600;
+            color: #222;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .at-dialogue-page {
+            margin-top: 2px;
+            font-size: 11px;
+            color: #a0a7b8;
+        }
+        .at-dialogue-arrow {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid #e6eaf2;
+            background: #f8faff;
+            color: #6b7891;
+            font-size: 22px;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: color 0.2s, background 0.2s, border-color 0.2s;
+        }
+        .at-dialogue-arrow:hover {
+            color: #3a7afe;
+            background: #eef4ff;
+            border-color: #c9d9ff;
+        }
+        .at-dialogue-arrow:active {
+            background: #e2edff;
+        }
+        .at-dialogue-desc {
+            margin: 2px 0 10px 0;
+            text-align: center;
+        }
+        .at-greeting-empty {
+            padding: 18px 12px;
+            border: 1px dashed #e5eaf3;
+            border-radius: 10px;
+            background: #fafbff;
+            color: #a0a7b8;
+            font-size: 13px;
+            text-align: center;
+        }
+        .at-more-settings {
+            margin-top: 12px;
+            padding-top: 8px;
+            border-top: 1px solid #f0f2f7;
+        }
+        .at-more-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 7px 2px;
+            color: #8a92a6;
+            font-size: 14px;
+            cursor: pointer;
+            user-select: none;
+        }
+        .at-more-header:hover {
+            color: #3a7afe;
+        }
+        .at-more-chevron {
+            color: #a0a7b8;
+            font-size: 18px;
+            transition: transform 0.2s;
+        }
+        .at-more-header.open .at-more-chevron {
+            transform: rotate(90deg);
+        }
+        .at-more-body .at-auto-leave-switch:first-child {
+            margin-top: 4px;
+        }
+        @media (max-height: 700px) {
+            .at-settings-modal .at-greeting-list {
+                max-height: 150px;
+            }
+        }
         .at-modal-footer {
             display: flex;
             align-items: center;
@@ -1184,7 +1305,7 @@
             border-color: #ff4d4f;
             color: #fff;
         }
-        /* 跳过不说话女生：超时时间输入框 */
+        /* 跳过不说话：超时时间输入框 */
         .at-silent-controls {
             display: flex;
             align-items: center;
@@ -1574,27 +1695,74 @@
         // 状态变量
         let isOpen = false;
         let isOn = false;
-        // 默认问候语（初始化与保存兜底共用，避免清空后只剩一条、导致“永远随机到同一条”）
+        // 默认话术（初始化与保存兜底共用，避免清空后只剩一条、导致“永远随机到同一条”）
         const DEFAULT_GREETINGS = ['哈喽', '你好呀', '很高兴认识你！', '嗨～'];
-        // 清洗问候语列表：只保留非空字符串，全部无效时回退默认
-        function normalizeGreetingList(list) {
-            if (!Array.isArray(list)) return DEFAULT_GREETINGS.slice();
+        const DEFAULT_SECOND_REPLIES = ['在干嘛呢？', '怎么不理我呀～', '你平时喜欢做什么？'];
+        const DEFAULT_MALE_GREETINGS = ['哈喽', '你也来匹配呀', '兄弟你好'];
+        const DEFAULT_MALE_SECOND_REPLIES = ['怎么不说话呀', '平时喜欢玩什么', '还在吗'];
+
+        // 设置面板的四个话术页签
+        const DIALOGUE_TABS = [
+            {
+                key: 'femaleOpening',
+                title: '打招呼问候语',
+                desc: '匹配到女生后，随机发送一条作为开场白',
+                storage: 'ssby_greeting_list',
+                defaults: DEFAULT_GREETINGS
+            },
+            {
+                key: 'femaleSecond',
+                title: '第二句回复',
+                desc: '对方回复后，随机发送一条作为第二句',
+                storage: 'ssby_second_reply_list',
+                defaults: DEFAULT_SECOND_REPLIES
+            },
+            {
+                key: 'maleOpening',
+                title: '与男生打招呼问候语',
+                desc: '匹配到男生后，随机发送一条作为开场白',
+                storage: 'ssby_male_greeting_list',
+                defaults: DEFAULT_MALE_GREETINGS
+            },
+            {
+                key: 'maleSecond',
+                title: '与男生第二句回复',
+                desc: '男生回复后，随机发送一条作为第二句',
+                storage: 'ssby_male_second_reply_list',
+                defaults: DEFAULT_MALE_SECOND_REPLIES
+            }
+        ];
+
+        // 清洗话术列表：只保留非空字符串，全部无效时回退默认
+        function normalizeDialogueList(list, defaults) {
+            const fallback = Array.isArray(defaults) && defaults.length ? defaults.slice() : DEFAULT_GREETINGS.slice();
+            if (!Array.isArray(list)) return fallback;
             const out = [];
-            for (let i = 0; i < list.length; i++) {
+            for (let i = 0; i < list.length && out.length < 6; i++) {
                 const v = list[i];
                 if (typeof v === 'string' && v.trim()) out.push(v.trim());
             }
-            return out.length > 0 ? out : DEFAULT_GREETINGS.slice();
+            return out.length > 0 ? out : fallback;
         }
-        // 问候语（JSON数组）
-        let greetingList = DEFAULT_GREETINGS.slice();
-        try {
-            const saved = localStorage.getItem('ssby_greeting_list');
-            if (saved) {
-                greetingList = normalizeGreetingList(JSON.parse(saved));
+
+        function loadDialogueList(tab) {
+            try {
+                const saved = localStorage.getItem(tab.storage);
+                if (saved) return normalizeDialogueList(JSON.parse(saved), tab.defaults);
+            } catch (e) {
+                console.log('[SSBY] 读取话术失败:', tab.storage, e);
             }
-        } catch (e) {
-            greetingList = DEFAULT_GREETINGS.slice();
+            return tab.defaults.slice();
+        }
+
+        const dialogueLists = {};
+        DIALOGUE_TABS.forEach(function (tab) {
+            dialogueLists[tab.key] = loadDialogueList(tab);
+        });
+
+        function pickRandomLine(list) {
+            if (!Array.isArray(list) || !list.length) return '';
+            return list[Math.floor(Math.random() * list.length)];
         }
         // 循环定时器
         let timer = null;
@@ -1603,10 +1771,15 @@
         let greenTimerSessionKey = ''; // 变绿计时对应的会话
         let greenTimerBasisAt = 0;     // 变绿计时采用的起点
         let greenFallbackStartAt = 0;  // 拿不到会话信息时的兜底起点
-        let silentTimer = null; // 跳过不说话女生的超时计时器
+        let silentTimer = null; // 跳过不说话的计时器
         let disconnectTipShown = false; // 断连提示是否已弹过（弹框消失后复位）
-        // 当前选中的问候语（固定住，避免每轮循环随机变化）
+        // 当前选中的开场白（固定住，避免每轮循环随机变化）
         let currentGreeting = '';
+        let currentMaleGreeting = '';
+        // 第二句回复本轮状态
+        let secondReplySent = false;
+        let secondReplySending = false;
+        let lastDomPartnerBubbleCount = -1; // DOM 兜底：上一轮统计到的对方消息气泡数
 
         // 连续单击计数（用于检测误操作提示双击）
         let singleClickCount = 0;
@@ -1628,13 +1801,31 @@
         const SLOW_LOOP_INTERVAL = 5000; // 慢速循环间隔（对方已回复后）
         const FAST_LOOP_INTERVAL = 1000; // 快速循环间隔
 
-        // 女生离开继续刷开关（从localStorage读取）
+        // 离开继续刷（男女通用）
         let autoLeaveEnabled = false;
         try {
             autoLeaveEnabled = localStorage.getItem('autoLeaveEnabled') === 'true';
-            console.log('[SSBY] 女生离开继续刷开关:', autoLeaveEnabled);
+            console.log('[SSBY] 离开继续刷开关:', autoLeaveEnabled);
         } catch (e) {
             console.log('[SSBY] 读取autoLeaveEnabled失败:', e);
+        }
+
+        // 第二句回复：对方开口后，按对应性别的列表随机补一句
+        let secondReplyEnabled = false;
+        try {
+            secondReplyEnabled = localStorage.getItem('secondReplyEnabled') === 'true';
+            console.log('[SSBY] 第二句回复:', secondReplyEnabled);
+        } catch (e) {
+            console.log('[SSBY] 读取secondReplyEnabled失败:', e);
+        }
+
+        // 匹配男生：开启后男女都正常聊天，各用各的话术
+        let matchMaleEnabled = false;
+        try {
+            matchMaleEnabled = localStorage.getItem('matchMaleEnabled') === 'true';
+            console.log('[SSBY] 匹配男生:', matchMaleEnabled);
+        } catch (e) {
+            console.log('[SSBY] 读取matchMaleEnabled失败:', e);
         }
 
         // 网络不稳定兼容模式：开启后只用 DOM 切换，避免接口重连抢线
@@ -1646,11 +1837,11 @@
             console.log('[SSBY] 读取netCompatEnabled失败:', e);
         }
 
-        // 跳过不说话女生：默认关闭；开场白发出后超时内对方没说话就跳过，默认 10 秒
+        // 跳过不说话：默认关闭；开场白发出后超时内对方没说话就跳过，默认 10 秒
         let skipSilentEnabled = false;
         try {
             skipSilentEnabled = localStorage.getItem('skipSilentEnabled') === 'true';
-            console.log('[SSBY] 跳过不说话女生:', skipSilentEnabled);
+            console.log('[SSBY] 跳过不说话:', skipSilentEnabled);
         } catch (e) {
             console.log('[SSBY] 读取skipSilentEnabled失败:', e);
         }
@@ -1682,9 +1873,9 @@
         // 刚手动拉黑的当前会话：仅当前 chatId 先放行，换到新会话后黑名单立即生效
         let blockJustNowSession = null; // { userId, chatId }
 
-        // 离开即拉黑：女生离开后写入独立的 LRU 黑名单，和手动黑名单互不影响
+        // 离开即拉黑：离开后写入独立的 LRU 黑名单，和手动黑名单互不影响
         const AUTO_BLOCK_LIST_KEY = 'ssby_auto_block_list';
-        const AUTO_BLOCK_CAPACITY = 300; // 最多保留最近遇到的 300 个女生
+        const AUTO_BLOCK_CAPACITY = 300; // 最多保留最近遇到的 300 个用户
         let leaveAutoBlockEnabled = false;
         try {
             leaveAutoBlockEnabled = localStorage.getItem('leaveAutoBlockEnabled') === 'true';
@@ -2044,6 +2235,9 @@
                 currentLoopInterval = FAST_LOOP_INTERVAL; // 与实际定时器保持一致，避免降频判断失效
                 partnerMessageCount = 0;  // 重新开始统计本轮数据
                 partnerActivityCount = 0;
+                secondReplySent = false;
+                secondReplySending = false;
+                lastDomPartnerBubbleCount = -1;
                 autoChatLoop();
                 timer = setInterval(autoChatLoop, 1000);
                 updateBreath(state);
@@ -2073,22 +2267,30 @@
             const mask = document.createElement('div');
             mask.className = 'at-modal-mask';
             const modal = document.createElement('div');
-            modal.className = 'at-modal';
+            modal.className = 'at-modal at-settings-modal';
 
-            // 编辑期间只改草稿，取消/关闭不污染真实列表
-            let draftList = greetingList.slice();
+            // 编辑期间只改草稿，关闭时统一保存
+            const drafts = {};
+            DIALOGUE_TABS.forEach(function (tab) {
+                drafts[tab.key] = (dialogueLists[tab.key] || tab.defaults).slice();
+            });
+            let activeDialogueIndex = 0;
 
-            // 转义 HTML，避免问候语里的 < > & " 破坏弹窗结构
+            // 转义 HTML，避免话术里的 < > & " 破坏弹窗结构
             function escapeHtml(str) {
                 return String(str).replace(/[&<>"']/g, function (c) {
                     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
                 });
             }
 
-            // 构建问候语列表HTML
             function buildGreetingListHTML() {
+                const tab = DIALOGUE_TABS[activeDialogueIndex];
+                const list = drafts[tab.key] || [];
+                if (!list.length) {
+                    return '<div class="at-greeting-empty">还没有话术，点下方添加一条</div>';
+                }
                 let html = '';
-                draftList.forEach((item, index) => {
+                list.forEach(function (item, index) {
                     html += `
                         <div class="at-greeting-item" data-index="${index}">
                             <span class="at-greeting-drag">⋮⋮</span>
@@ -2102,29 +2304,30 @@
             modal.innerHTML = `
                 <div class="at-modal-close" title="关闭">&times;</div>
                 <div class="at-modal-title">设置</div>
-                <div class="at-settings-section">
-                    <div class="at-settings-section-title">打招呼问候语</div>
-                    <div class="at-settings-section-desc">设置多条问候语，系统将随机使用一条进行打招呼</div>
-                    <div class="at-greeting-list" id="atGreetingList">
-                        ${buildGreetingListHTML()}
+                <div class="at-settings-section at-dialogue-section" id="atDialogueSection">
+                    <div class="at-dialogue-tabs">
+                        <button type="button" class="at-dialogue-arrow" id="atDialoguePrev" title="上一页">‹</button>
+                        <div class="at-dialogue-heading">
+                            <div class="at-dialogue-title" id="atDialogueTitle">打招呼问候语</div>
+                            <div class="at-dialogue-page" id="atDialoguePage">1 / 4</div>
+                        </div>
+                        <button type="button" class="at-dialogue-arrow" id="atDialogueNext" title="下一页">›</button>
                     </div>
+                    <div class="at-settings-section-desc at-dialogue-desc" id="atDialogueDesc">匹配到女生后，随机发送一条作为开场白</div>
+                    <div class="at-greeting-list" id="atGreetingList"></div>
                     <div class="at-greeting-add-btn" id="atGreetingAddBtn">
-                        <span>+</span><span>添加问候语</span>
+                        <span>+</span><span>添加一条</span>
                     </div>
                     <div class="at-greeting-tip">
-                        <span>💡</span><span>最多可添加 6 条问候语</span>
+                        <span>💡</span><span>最多 6 条，左右切换可设置不同类型的话术</span>
                     </div>
                 </div>
                 <div class="at-auto-leave-switch">
-                    <span class="at-auto-leave-switch-label">女生离开继续刷：</span>
+                    <span class="at-auto-leave-switch-label">离开继续刷：</span>
                     <div id="autoLeaveToggle" class="at-auto-leave-switch-toggle" role="switch" tabindex="0" aria-checked="false"></div>
                 </div>
                 <div class="at-auto-leave-switch">
-                    <span class="at-auto-leave-switch-label">网络不稳定兼容模式：</span>
-                    <div id="netCompatToggle" class="at-auto-leave-switch-toggle" role="switch" tabindex="0" aria-checked="false"></div>
-                </div>
-                <div class="at-auto-leave-switch">
-                    <span class="at-auto-leave-switch-label">跳过不说话女生：</span>
+                    <span class="at-auto-leave-switch-label">跳过不说话：</span>
                     <div class="at-silent-controls">
                         <input id="skipSilentTimeout" class="at-silent-timeout-input" type="number" min="3" max="120" step="1" inputmode="numeric" value="${skipSilentTimeoutSec}" />
                         <span class="at-silent-unit">秒</span>
@@ -2132,156 +2335,152 @@
                     </div>
                 </div>
                 <div class="at-auto-leave-switch">
-                    <span class="at-auto-leave-switch-label">离开即拉黑：</span>
-                    <div id="leaveAutoBlockToggle" class="at-auto-leave-switch-toggle" role="switch" tabindex="0" aria-checked="false"></div>
+                    <span class="at-auto-leave-switch-label">匹配男生：</span>
+                    <div id="matchMaleToggle" class="at-auto-leave-switch-toggle" role="switch" tabindex="0" aria-checked="false"></div>
                 </div>
-                <div class="at-auto-leave-switch">
-                    <span class="at-auto-leave-switch-label">重置自动拉黑：</span>
-                    <button class="at-block-reset-btn" id="atResetAutoBlockBtn">清空（${autoBlockList.length}/${AUTO_BLOCK_CAPACITY}）</button>
-                </div>
-                <div class="at-auto-leave-switch">
-                    <span class="at-auto-leave-switch-label">重置黑名单：</span>
-                    <button class="at-block-reset-btn" id="atResetBlockBtn">清空（${blockList.length}）</button>
+                <div class="at-more-settings">
+                    <div class="at-more-header" id="atMoreHeader">
+                        <span>更多设置</span>
+                        <span class="at-more-chevron">›</span>
+                    </div>
+                    <div class="at-more-body" id="atMoreBody" style="display: none;">
+                        <div class="at-auto-leave-switch">
+                            <span class="at-auto-leave-switch-label">第二句回复：</span>
+                            <div id="secondReplyToggle" class="at-auto-leave-switch-toggle" role="switch" tabindex="0" aria-checked="false"></div>
+                        </div>
+                        <div class="at-auto-leave-switch">
+                            <span class="at-auto-leave-switch-label">网络不稳定兼容模式：</span>
+                            <div id="netCompatToggle" class="at-auto-leave-switch-toggle" role="switch" tabindex="0" aria-checked="false"></div>
+                        </div>
+                        <div class="at-auto-leave-switch">
+                            <span class="at-auto-leave-switch-label">离开即拉黑：</span>
+                            <div id="leaveAutoBlockToggle" class="at-auto-leave-switch-toggle" role="switch" tabindex="0" aria-checked="false"></div>
+                        </div>
+                        <div class="at-auto-leave-switch">
+                            <span class="at-auto-leave-switch-label">重置自动拉黑：</span>
+                            <button class="at-block-reset-btn" id="atResetAutoBlockBtn">清空（${autoBlockList.length}/${AUTO_BLOCK_CAPACITY}）</button>
+                        </div>
+                        <div class="at-auto-leave-switch">
+                            <span class="at-auto-leave-switch-label">重置黑名单：</span>
+                            <button class="at-block-reset-btn" id="atResetBlockBtn">清空（${blockList.length}）</button>
+                        </div>
+                    </div>
                 </div>
             `;
             mask.appendChild(modal);
             document.body.appendChild(mask);
 
-            // 关闭面板即保存问候语改动（其余设置均为即时生效，无需取消/保存按钮）
-            function saveGreetingsAndClose() {
-                // 收集所有输入框的值
-                const inputs = modal.querySelectorAll('.at-greeting-text');
-                const newList = [];
-                inputs.forEach(input => {
-                    const val = input.value.trim();
-                    if (val) newList.push(val);
-                });
-                greetingList = normalizeGreetingList(newList);
-                try {
-                    localStorage.setItem('ssby_greeting_list', JSON.stringify(greetingList));
-                    console.log('[SSBY] 问候语列表已保存:', greetingList);
-                } catch (e) {}
-                // 本轮已选中的问候语若被删除或改掉，下轮重新随机
-                if (currentGreeting && greetingList.indexOf(currentGreeting) === -1) {
-                    currentGreeting = '';
-                }
-                mask.remove();
-            }
-
-            // 关闭事件（右上角× / 点击遮罩）
-            modal.querySelector('.at-modal-close').onclick = saveGreetingsAndClose;
-            mask.onclick = e => { if (e.target === mask) saveGreetingsAndClose(); };
-
-            // 添加问候语
-            modal.querySelector('#atGreetingAddBtn').onclick = function() {
-                if (draftList.length >= 6) return;
-                draftList.push('');
-                renderGreetingList();
-            };
-
-            // 渲染问候语列表
-            function renderGreetingList() {
-                const container = modal.querySelector('#atGreetingList');
-                container.innerHTML = buildGreetingListHTML();
+            function renderDialogueTab() {
+                const tab = DIALOGUE_TABS[activeDialogueIndex];
+                modal.querySelector('#atDialogueTitle').textContent = tab.title;
+                modal.querySelector('#atDialogueDesc').textContent = tab.desc;
+                modal.querySelector('#atDialoguePage').textContent = (activeDialogueIndex + 1) + ' / ' + DIALOGUE_TABS.length;
+                modal.querySelector('#atGreetingList').innerHTML = buildGreetingListHTML();
                 bindGreetingEvents();
             }
 
-            // 绑定问候语事件
             function bindGreetingEvents() {
-                // 删除按钮
-                modal.querySelectorAll('.at-greeting-delete').forEach(btn => {
-                    btn.onclick = function() {
+                const tab = DIALOGUE_TABS[activeDialogueIndex];
+                const list = drafts[tab.key] || [];
+                modal.querySelectorAll('.at-greeting-delete').forEach(function (btn) {
+                    btn.onclick = function () {
                         const idx = parseInt(this.dataset.index, 10);
-                        draftList.splice(idx, 1);
-                        renderGreetingList();
+                        list.splice(idx, 1);
+                        renderDialogueTab();
                     };
                 });
-                // 输入框变化时同步到草稿（不 trim，保存时再 trim，避免输入中空格被吃掉）
-                modal.querySelectorAll('.at-greeting-text').forEach(input => {
-                    input.oninput = function() {
+                modal.querySelectorAll('.at-greeting-text').forEach(function (input) {
+                    input.oninput = function () {
                         const item = this.closest('.at-greeting-item');
                         const idx = parseInt(item.dataset.index, 10);
-                        draftList[idx] = this.value;
+                        list[idx] = this.value;
                     };
                 });
             }
 
-            bindGreetingEvents();
-
-            const toggle = modal.querySelector('#autoLeaveToggle');
-            if (toggle) {
-                try {
-                    const enabled = localStorage.getItem('autoLeaveEnabled') === 'true';
-                    if (enabled) {
-                        toggle.classList.add('active');
-                        toggle.setAttribute('aria-checked', 'true');
-                    } else {
-                        toggle.classList.remove('active');
-                        toggle.setAttribute('aria-checked', 'false');
-                    }
-                } catch (e) {
-                    toggle.classList.remove('active');
-                    toggle.setAttribute('aria-checked', 'false');
-                }
-
-                toggle.addEventListener('click', function() {
-                    const next = !toggle.classList.contains('active');
-                    toggle.classList.toggle('active', next);
-                    toggle.setAttribute('aria-checked', next ? 'true' : 'false');
-                    try {
-                        localStorage.setItem('autoLeaveEnabled', next ? 'true' : 'false');
-                        autoLeaveEnabled = next;
-                        console.log('[SSBY] 女生离开继续刷开关已切换:', next);
-                    } catch (e) {
-                        console.log('[SSBY] 保存autoLeaveEnabled失败:', e);
-                    }
-                });
-
+            function switchDialogue(delta) {
+                activeDialogueIndex = (activeDialogueIndex + delta + DIALOGUE_TABS.length) % DIALOGUE_TABS.length;
+                renderDialogueTab();
             }
 
-            const netToggle = modal.querySelector('#netCompatToggle');
-            if (netToggle) {
-                netToggle.classList.toggle('active', netCompatEnabled);
-                netToggle.setAttribute('aria-checked', netCompatEnabled ? 'true' : 'false');
+            modal.querySelector('#atDialoguePrev').onclick = function () { switchDialogue(-1); };
+            modal.querySelector('#atDialogueNext').onclick = function () { switchDialogue(1); };
+            modal.querySelector('#atGreetingAddBtn').onclick = function () {
+                const tab = DIALOGUE_TABS[activeDialogueIndex];
+                const list = drafts[tab.key] || (drafts[tab.key] = []);
+                if (list.length >= 6) return;
+                list.push('');
+                renderDialogueTab();
+                const inputs = modal.querySelectorAll('.at-greeting-text');
+                if (inputs.length) inputs[inputs.length - 1].focus();
+            };
 
-                netToggle.addEventListener('click', function() {
-                    const next = !netToggle.classList.contains('active');
-                    netToggle.classList.toggle('active', next);
-                    netToggle.setAttribute('aria-checked', next ? 'true' : 'false');
-                    try {
-                        localStorage.setItem('netCompatEnabled', next ? 'true' : 'false');
-                        netCompatEnabled = next;
-                        console.log('[SSBY] 网络不稳定兼容模式已切换:', next);
-                    } catch (e) {
-                        console.log('[SSBY] 保存netCompatEnabled失败:', e);
+            // 移动端左右滑动切换页签
+            (function bindDialogueSwipe() {
+                const section = modal.querySelector('#atDialogueSection');
+                let startX = 0, startY = 0;
+                section.addEventListener('touchstart', function (e) {
+                    if (e.touches.length !== 1) return;
+                    startX = e.touches[0].clientX;
+                    startY = e.touches[0].clientY;
+                }, { passive: true });
+                section.addEventListener('touchend', function (e) {
+                    if (e.target && e.target.closest && e.target.closest('input, button, .at-greeting-delete')) return;
+                    if (!e.changedTouches || e.changedTouches.length !== 1) return;
+                    const dx = e.changedTouches[0].clientX - startX;
+                    const dy = e.changedTouches[0].clientY - startY;
+                    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                        switchDialogue(dx < 0 ? 1 : -1);
                     }
-                    showToast(next ? '已开启兼容模式' : '已关闭兼容模式');
+                }, { passive: true });
+            })();
+
+            renderDialogueTab();
+
+            const moreHeader = modal.querySelector('#atMoreHeader');
+            const moreBody = modal.querySelector('#atMoreBody');
+            moreHeader.onclick = function () {
+                const open = !moreHeader.classList.contains('open');
+                moreHeader.classList.toggle('open', open);
+                moreBody.style.display = open ? 'block' : 'none';
+            };
+
+            function bindToggle(element, value, onChange) {
+                if (!element) return;
+                element.classList.toggle('active', !!value);
+                element.setAttribute('aria-checked', value ? 'true' : 'false');
+                element.addEventListener('click', function () {
+                    const next = !element.classList.contains('active');
+                    element.classList.toggle('active', next);
+                    element.setAttribute('aria-checked', next ? 'true' : 'false');
+                    onChange(next);
                 });
             }
+
+            bindToggle(modal.querySelector('#autoLeaveToggle'), autoLeaveEnabled, function (next) {
+                autoLeaveEnabled = next;
+                try { localStorage.setItem('autoLeaveEnabled', next ? 'true' : 'false'); } catch (e) {}
+                console.log('[SSBY] 离开继续刷已切换:', next);
+            });
+
+            bindToggle(modal.querySelector('#matchMaleToggle'), matchMaleEnabled, function (next) {
+                matchMaleEnabled = next;
+                try { localStorage.setItem('matchMaleEnabled', next ? 'true' : 'false'); } catch (e) {}
+                console.log('[SSBY] 匹配男生已切换:', next);
+                showToast(next ? '已开启：男女都正常聊天' : '已关闭：碰到男生直接跳过');
+            });
 
             const silentToggle = modal.querySelector('#skipSilentToggle');
             const silentInput = modal.querySelector('#skipSilentTimeout');
-            if (silentToggle) {
-                silentToggle.classList.toggle('active', skipSilentEnabled);
-                silentToggle.setAttribute('aria-checked', skipSilentEnabled ? 'true' : 'false');
-                silentToggle.addEventListener('click', function() {
-                    const next = !silentToggle.classList.contains('active');
-                    silentToggle.classList.toggle('active', next);
-                    silentToggle.setAttribute('aria-checked', next ? 'true' : 'false');
-                    try {
-                        localStorage.setItem('skipSilentEnabled', next ? 'true' : 'false');
-                        skipSilentEnabled = next;
-                        console.log('[SSBY] 跳过不说话女生已切换:', next);
-                    } catch (e) {
-                        console.log('[SSBY] 保存skipSilentEnabled失败:', e);
-                    }
-                    showToast(next ? '已开启：超时无回应将跳过' : '已关闭跳过不说话');
-                    if (!next) clearSilentTimer();
-                });
-            }
+            bindToggle(silentToggle, skipSilentEnabled, function (next) {
+                skipSilentEnabled = next;
+                try { localStorage.setItem('skipSilentEnabled', next ? 'true' : 'false'); } catch (e) {}
+                console.log('[SSBY] 跳过不说话已切换:', next);
+                showToast(next ? '已开启：超时无回应将跳过' : '已关闭跳过不说话');
+                if (!next) clearSilentTimer();
+            });
             if (silentInput) {
-                // 失焦或回车即保存，限制在 3~120 秒
-                silentInput.addEventListener('change', function() {
+                silentInput.addEventListener('change', function () {
                     let sec = parseInt(silentInput.value, 10);
                     if (!(sec >= 3)) sec = 3;
                     if (sec > 120) sec = 120;
@@ -2292,25 +2491,30 @@
                 });
             }
 
+            const netToggle = modal.querySelector('#netCompatToggle');
+            bindToggle(netToggle, netCompatEnabled, function (next) {
+                netCompatEnabled = next;
+                try { localStorage.setItem('netCompatEnabled', next ? 'true' : 'false'); } catch (e) {}
+                console.log('[SSBY] 网络不稳定兼容模式已切换:', next);
+                showToast(next ? '已开启兼容模式' : '已关闭兼容模式');
+            });
+
+            const secondReplyToggle = modal.querySelector('#secondReplyToggle');
+            bindToggle(secondReplyToggle, secondReplyEnabled, function (next) {
+                secondReplyEnabled = next;
+                try { localStorage.setItem('secondReplyEnabled', next ? 'true' : 'false'); } catch (e) {}
+                console.log('[SSBY] 第二句回复已切换:', next);
+                showToast(next ? '已开启：对方说话后补第二句' : '已关闭第二句回复');
+            });
+
             const leaveAutoBlockToggle = modal.querySelector('#leaveAutoBlockToggle');
-            if (leaveAutoBlockToggle) {
-                leaveAutoBlockToggle.classList.toggle('active', leaveAutoBlockEnabled);
-                leaveAutoBlockToggle.setAttribute('aria-checked', leaveAutoBlockEnabled ? 'true' : 'false');
-                leaveAutoBlockToggle.addEventListener('click', function() {
-                    const next = !leaveAutoBlockToggle.classList.contains('active');
-                    leaveAutoBlockToggle.classList.toggle('active', next);
-                    leaveAutoBlockToggle.setAttribute('aria-checked', next ? 'true' : 'false');
-                    try {
-                        localStorage.setItem('leaveAutoBlockEnabled', next ? 'true' : 'false');
-                        leaveAutoBlockEnabled = next;
-                        if (!next) autoBlockJustNowSession = null;
-                        console.log('[SSBY] 离开即拉黑已切换:', next);
-                    } catch (e) {
-                        console.log('[SSBY] 保存leaveAutoBlockEnabled失败:', e);
-                    }
-                    showToast(next ? '已开启：女生离开后自动拉黑' : '已关闭离开即拉黑');
-                });
-            }
+            bindToggle(leaveAutoBlockToggle, leaveAutoBlockEnabled, function (next) {
+                leaveAutoBlockEnabled = next;
+                try { localStorage.setItem('leaveAutoBlockEnabled', next ? 'true' : 'false'); } catch (e) {}
+                if (!next) autoBlockJustNowSession = null;
+                console.log('[SSBY] 离开即拉黑已切换:', next);
+                showToast(next ? '已开启：离开后自动拉黑' : '已关闭离开即拉黑');
+            });
 
             const resetAutoBlockBtn = modal.querySelector('#atResetAutoBlockBtn');
             if (resetAutoBlockBtn) {
@@ -2321,12 +2525,26 @@
 
             const resetBlockBtn = modal.querySelector('#atResetBlockBtn');
             if (resetBlockBtn) {
-                // 点击后弹二次确认，确认才清空
                 resetBlockBtn.onclick = function () {
                     showResetBlockConfirm();
                 };
             }
 
+            // 关闭面板时统一保存四个话术列表
+            function saveDialogueAndClose() {
+                DIALOGUE_TABS.forEach(function (tab) {
+                    const list = normalizeDialogueList(drafts[tab.key], tab.defaults);
+                    dialogueLists[tab.key] = list;
+                    try { localStorage.setItem(tab.storage, JSON.stringify(list)); } catch (e) {}
+                });
+                if (currentGreeting && dialogueLists.femaleOpening.indexOf(currentGreeting) < 0) currentGreeting = '';
+                if (currentMaleGreeting && dialogueLists.maleOpening.indexOf(currentMaleGreeting) < 0) currentMaleGreeting = '';
+                console.log('[SSBY] 话术已保存:', dialogueLists);
+                mask.remove();
+            }
+
+            modal.querySelector('.at-modal-close').onclick = saveDialogueAndClose;
+            mask.onclick = function (e) { if (e.target === mask) saveDialogueAndClose(); };
         }
         settingBtn.onclick = showSettingModal;
 
@@ -2666,6 +2884,101 @@
             return count > 0;
         }
 
+        // 按性别取对应话术：女生用女生列表，男生用男生列表
+        function getDialogueProfile(genderInfo) {
+            const isMale = !!(genderInfo && String(genderInfo).indexOf('男生') >= 0);
+            return {
+                isMale: isMale,
+                openingList: isMale ? dialogueLists.maleOpening : dialogueLists.femaleOpening,
+                secondList: isMale ? dialogueLists.maleSecond : dialogueLists.femaleSecond
+            };
+        }
+
+        function getOrPickOpening(profile) {
+            if (profile.isMale) {
+                if (!currentMaleGreeting) currentMaleGreeting = pickRandomLine(profile.openingList);
+                return currentMaleGreeting;
+            }
+            if (!currentGreeting) currentGreeting = pickRandomLine(profile.openingList);
+            return currentGreeting;
+        }
+
+        // 统一的发送消息方法：输入并点击发送，成功才回调 true
+        function sendScriptMessage(text, callback) {
+            const msgInput = getMsgInput();
+            if (!text || !msgInput) {
+                console.log('[SSBY] 发送中止：输入框或文本为空');
+                if (callback) callback(false);
+                return;
+            }
+            typeGreeting(msgInput, text, function () {
+                if (msgInput.value !== text) {
+                    if (callback) callback(false);
+                    return;
+                }
+                const sendBtn = document.querySelector('.send-btn');
+                if (!sendBtn) {
+                    if (callback) callback(false);
+                    return;
+                }
+                sendBtn.click();
+                lastGreeted = true;
+                if (callback) callback(true);
+            });
+        }
+
+        // 第二句回复：对方开口后只发一次
+        function maybeSendSecondReply(profile) {
+            if (!secondReplyEnabled || secondReplySent || secondReplySending) return false;
+            if (partnerMessageCount < 1) return false;
+            if (!hasSentMessage()) return false;
+            if (isPartnerLeft()) return false;
+            const text = pickRandomLine(profile.secondList);
+            if (!text) return false;
+            secondReplySending = true;
+            console.log('[SSBY] 发送第二句回复（' + (profile.isMale ? '男生' : '女生') + '）:', text);
+            sendScriptMessage(text, function (sent) {
+                secondReplySending = false;
+                if (sent) secondReplySent = true;
+            });
+            return true;
+        }
+
+        // DOM 兜底：接口不可用时，从消息气泡数量判断对方是否开口
+        function getPartnerBubbleCountFromDom() {
+            const container = document.querySelector('.messages-container');
+            if (!container) return 0;
+            const nodes = container.querySelectorAll('[class*="message-bubble"]');
+            let count = 0;
+            for (let i = 0; i < nodes.length; i++) {
+                const el = nodes[i];
+                if (el.classList.contains('self-message-bubble')) continue;
+                if (el.closest('.self-message-bubble')) continue;
+                // 只统计最内层气泡，避免外层容器重复计数
+                if (el.querySelector('[class*="message-bubble"]')) continue;
+                count++;
+            }
+            return count;
+        }
+
+        function updatePartnerMessageCountFromDom() {
+            if (SocketBridge.isActive && SocketBridge.isActive()) return;
+            const count = getPartnerBubbleCountFromDom();
+            // 首次调用只做基线，避免刷新页面后把历史消息当成新回复
+            if (lastDomPartnerBubbleCount < 0) {
+                lastDomPartnerBubbleCount = count;
+                return;
+            }
+            if (count > lastDomPartnerBubbleCount) {
+                const delta = count - lastDomPartnerBubbleCount;
+                partnerMessageCount += delta;
+                partnerActivityCount += delta;
+                clearSilentTimer();
+                console.log('[SSBY] DOM 检测到对方消息 +' + delta + '，累计:', partnerMessageCount);
+            }
+            lastDomPartnerBubbleCount = count;
+        }
+
         // 呼吸灯变绿所需聊天时长（3 分 10 秒）
         const GREEN_DELAY_MS = 190000;
 
@@ -2741,7 +3054,7 @@
             }, delay);
         }
 
-        // 跳过不说话女生：开场白发出后开始计时，对方在超时时间内没说话就离开
+        // 跳过不说话：开场白发出后开始计时，对方在超时时间内没说话就离开
         function startSilentTimer() {
             clearSilentTimer();
             if (!skipSilentEnabled) return;
@@ -2781,7 +3094,7 @@
         }
 
         // 打招呼
-        function stay() {
+        function stay(profile) {
             console.log('[SSBY] stay() 函数被调用');
 
             // 打招呼前再拦一次，防止接口帧晚于 DOM 时给黑名单用户白发消息
@@ -2799,28 +3112,16 @@
                 return;
             }
 
-            const msgInput = document.querySelector('#messageTextarea textarea') ||
-                document.querySelector('.message-input textarea');
-            console.log('[SSBY] 输入框:', msgInput);
-
-            // 仅在首次时随机选择一条问候语，之后固定使用（避免每轮循环换一条）
-            if (!currentGreeting) {
-                greetingList = normalizeGreetingList(greetingList);
-                currentGreeting = greetingList[Math.floor(Math.random() * greetingList.length)];
+            // 仅在首次时随机选择一条上场白，之后固定使用（避免每轮循环换一条）
+            const opening = getOrPickOpening(profile);
+            if (!opening) {
+                console.log('[SSBY] 话术列表为空，跳过发送开场白');
+                return;
             }
-            console.log('[SSBY] 开始输入问候语:', currentGreeting);
-            typeGreeting(msgInput, currentGreeting, function() {
-                console.log('[SSBY] 问候语输入完成，当前值:', msgInput.value);
-                if (msgInput.value === currentGreeting) {
-                    // 查找发送按钮并点击
-                    const sendBtn = document.querySelector('.send-btn');
-                    console.log('[SSBY] 发送按钮:', sendBtn);
-                    if (sendBtn) {
-                        console.log('[SSBY] 点击发送按钮');
-                        sendBtn.click();
-                        lastGreeted = true;
-                        startSilentTimer(); // 开场白已发出，开始"不说话就跳过"计时
-                    }
+            console.log('[SSBY] 开始输入' + (profile.isMale ? '男生' : '女生') + '开场白:', opening);
+            sendScriptMessage(opening, function (sent) {
+                if (sent) {
+                    startSilentTimer(); // 开场白已发出，开始"不说话就跳过"计时
                 }
                 startGreenTimer();
             });
@@ -2839,14 +3140,18 @@
             partnerActivityCount = 0; // 新对话从零开始统计对方反馈
             blockJustNowSession = null; // 会话已结束，之后遇到黑名单用户正常跳过
             autoBlockJustNowSession = null;
-            currentGreeting = ''; // 重置问候语，下次打招呼重新随机选一条
+            currentGreeting = ''; // 重置开场白，下次重新随机选一条
+            currentMaleGreeting = '';
+            secondReplySent = false;
+            secondReplySending = false;
+            lastDomPartnerBubbleCount = -1;
         }
 
         // 离开
         function leave() {
             console.log('[SSBY] leave() 函数被调用');
-            // 女生离开时加入自动拉黑（主动离开、超时跳过、对方离开后重刷都会走这里）
-            autoBlockCurrentPartnerIfFemale();
+            // 离开时加入自动拉黑（主动离开、超时跳过、对方离开后重刷都会走这里）
+            autoBlockCurrentPartner();
             // 离开前先结算一次长聊，避免刚好卡在 3 分钟边界时漏记
             Stats.checkLongChat(getStatsSessionKey());
             // 兼容模式开启时只用 DOM 切换；否则优先用接口结束并重新匹配
@@ -3024,10 +3329,11 @@
             console.log('[SSBY] 已移出自动拉黑:', id);
         }
 
-        // 女生离开时加入自动拉黑；当前会话先放行，等换到新会话再生效
-        function autoBlockCurrentPartnerIfFemale() {
+        // 离开时加入自动拉黑（男女通用）；匹配男生关闭时被直接跳过的男生不写入
+        function autoBlockCurrentPartner() {
             if (!leaveAutoBlockEnabled) return;
-            if (!currentPartnerGender || currentPartnerGender.indexOf('女生') < 0) return;
+            if (!currentPartnerGender) return;
+            if (currentPartnerGender.indexOf('男生') >= 0 && !matchMaleEnabled) return;
             const id = getCurrentPartnerId();
             if (!id) return;
             addAutoBlock(id);
@@ -3118,57 +3424,69 @@
             }
             if (genderInfo) currentPartnerGender = genderInfo;
 
-            // 判断女生
-            if (genderInfo && genderInfo.includes("女生")) {
-                console.log('[SSBY] 检测到女生');
+            // 接口不可用时，用 DOM 消息气泡数兜底统计对方是否开口
+            updatePartnerMessageCountFromDom();
 
-                if (isPartnerLeft()) {
-                    // 女生离开，检查是否开启继续刷
-                    if (autoLeaveEnabled) {
-                        console.log('[SSBY] 女生离开，继续刷');
-                        leave();
-                        loopCount = 0;
-                    } else {
-                        // 不继续刷也要记入自动拉黑，供之后再遇到时跳过
-                        autoBlockCurrentPartnerIfFemale();
-                        console.log('[SSBY] 女生离开，但开关未开启，不执行离开');
-                    }
-                } else {
-                    // 呼吸灯按会话开始时间计时：即使已打过招呼/刷新过页面，也能正常变绿
-                    startGreenTimer();
+            if (!genderInfo || (!genderInfo.includes('女生') && !genderInfo.includes('男生'))) {
+                console.log('[SSBY] 未检测到性别信息');
+                console.log('[SSBY] ========== autoChatLoop() 结束 ==========');
+                return;
+            }
 
-                    // 检查是否已经打过招呼
-                    const currentGreeted = hasSentMessage();
+            const profile = getDialogueProfile(genderInfo);
+            const genderLabel = profile.isMale ? '男生' : '女生';
+            console.log('[SSBY] 检测到' + genderLabel);
 
-                    // 检测打招呼状态变化
-                    if (currentGreeted !== lastGreeted) {
-                        console.log('[SSBY] 打招呼状态变化:', lastGreeted, '->', currentGreeted);
-                        lastGreeted = currentGreeted;
-                    }
-
-                    if (currentGreeted) {
-                        console.log('[SSBY] 已经打过招呼，跳过');
-                        // 只有对方真正聊了两句以上才降频；否则保持快速，方便对方秒退后立刻重刷
-                        if (partnerMessageCount >= PARTNER_REPLY_THRESHOLD) {
-                            console.log('[SSBY] 对方已回复', partnerMessageCount, '条，降低循环频率');
-                            adjustLoopSpeed(true);
-                        } else {
-                            console.log('[SSBY] 对方仅回复', partnerMessageCount, '条，保持快速循环');
-                            adjustLoopSpeed(false);
-                        }
-                    } else {
-                        console.log('[SSBY] 留下并打招呼');
-                        stay();
-                        // 调整为快速循环
-                        adjustLoopSpeed(false);
-                    }
-                }
-            } else if (genderInfo && genderInfo.includes("男生")) {
-                console.log('[SSBY] 检测到男生，执行离开');
+            // 匹配男生关闭时，碰到男生仍然直接离开
+            if (profile.isMale && !matchMaleEnabled) {
+                console.log('[SSBY] 匹配男生未开启，男生直接跳过');
                 leave();
                 loopCount = 0;
+                console.log('[SSBY] ========== autoChatLoop() 结束 ==========');
+                return;
+            }
+
+            if (isPartnerLeft()) {
+                // 对方离开，检查是否开启继续刷
+                if (autoLeaveEnabled) {
+                    console.log('[SSBY] ' + genderLabel + '离开，继续刷');
+                    leave();
+                    loopCount = 0;
+                } else {
+                    // 不继续刷也要记入自动拉黑，供之后再遇到时跳过
+                    autoBlockCurrentPartner();
+                    console.log('[SSBY] ' + genderLabel + '离开，但开关未开启，不执行离开');
+                }
             } else {
-                console.log('[SSBY] 未检测到性别信息');
+                // 呼吸灯按会话开始时间计时：即使已打过招呼/刷新过页面，也能正常变绿
+                startGreenTimer();
+
+                // 检查是否已经打过招呼
+                const currentGreeted = hasSentMessage();
+
+                // 检测打招呼状态变化
+                if (currentGreeted !== lastGreeted) {
+                    console.log('[SSBY] 打招呼状态变化:', lastGreeted, '->', currentGreeted);
+                    lastGreeted = currentGreeted;
+                }
+
+                if (currentGreeted) {
+                    console.log('[SSBY] 已经打过招呼，检查第二句回复');
+                    maybeSendSecondReply(profile);
+                    // 只有对方真正聊了两句以上才降频；否则保持快速，方便对方秒退后立刻重刷
+                    if (partnerMessageCount >= PARTNER_REPLY_THRESHOLD) {
+                        console.log('[SSBY] 对方已回复', partnerMessageCount, '条，降低循环频率');
+                        adjustLoopSpeed(true);
+                    } else {
+                        console.log('[SSBY] 对方仅回复', partnerMessageCount, '条，保持快速循环');
+                        adjustLoopSpeed(false);
+                    }
+                } else {
+                    console.log('[SSBY] 留下并发送' + genderLabel + '开场白');
+                    stay(profile);
+                    // 调整为快速循环
+                    adjustLoopSpeed(false);
+                }
             }
             console.log('[SSBY] ========== autoChatLoop() 结束 ==========');
         }
@@ -3523,7 +3841,7 @@
             modal.className = 'at-modal';
             modal.innerHTML = `
                 <div class="at-modal-title">清空自动拉黑</div>
-                <div class="at-modal-content">确定要清空自动拉黑名单吗？清空后，之前因女生离开而自动拉黑的用户将不再被跳过。<br><br>手动黑名单不受影响。</div>
+                <div class="at-modal-content">确定要清空自动拉黑名单吗？清空后，之前因离开而自动拉黑的用户将不再被跳过。<br><br>手动黑名单不受影响。</div>
                 <div class="at-modal-footer">
                     <button class="at-modal-btn at-modal-btn-cancel" id="atAutoBlockCancelBtn">取消</button>
                     <button class="at-modal-btn at-modal-btn-danger" id="atAutoBlockOkBtn">确认清空</button>
@@ -3602,7 +3920,7 @@
             // 新会话建立时先记一次匹配，性别后面由主循环补齐
             onPartnerConnected: function (info) {
                 if (!info) return;
-                // 最近遇到的女生若已在自动拉黑里，移到队首
+                // 最近遇到的用户若已在自动拉黑里，移到队首
                 if (leaveAutoBlockEnabled && info.userId) touchAutoBlock(String(info.userId));
                 if (!isOn) return;
                 const id = info.chatId || info.userId;
